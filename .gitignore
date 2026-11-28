@@ -1,0 +1,48 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+coverage/
+
+# Secrets, Certificates & Environment Variables
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*credentials*.json
+*service-account*.json
+.secrets/
+
+# Local Databases & Logs
+*.db
+*.sqlite
+*.sqlite3
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS & IDE Files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*.local
+
+# Local AI / Agent Scratch Folders
+.agent/
+.agents/
+.claude/
+.gemini/
+.cursor/
+.windsurf/

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Local Pre-Commit Secret & PII Guard
+# Invokes Node.js scanner so behavior is identical on Windows, macOS, and Linux.
+node scripts/secret-scan.mjs --staged
