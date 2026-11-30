@@ -3,6 +3,7 @@ import { EVENTS, getEventsForEra } from '../data';
 import {
   DEFAULT_STUDY_STATE,
   studyStorage,
+  type CompanionLanguage,
   type StudyState,
   type ThemeMode,
 } from '../services/storage';
@@ -21,6 +22,13 @@ interface StudyContextValue {
   saveNote: (eventId: string, note: string) => void;
   toggleTheme: () => void;
   setTheme: (theme: ThemeMode) => void;
+  setCompanionLanguage: (lang: CompanionLanguage) => void;
+  toggleWordBankTerm: (termId: string, savedFromRef?: string) => void;
+  setWordMastered: (termId: string, mastered: boolean) => void;
+  isWordSaved: (termId: string) => boolean;
+  wordBankCount: number;
+  recordShowdownResult: (correct: boolean, currentStreak: number) => void;
+  recordTimelineResult: (isPerfect: boolean) => void;
   resetProgress: () => Promise<void>;
   isCompleted: (eventId: string) => boolean;
   isBookmarked: (eventId: string) => boolean;
@@ -128,11 +136,80 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setState((prev) => ({ ...prev, theme }));
   }, []);
 
+  const setCompanionLanguage = useCallback((companionLanguage: CompanionLanguage) => {
+    setState((prev) => ({ ...prev, companionLanguage }));
+  }, []);
+
+  const toggleWordBankTerm = useCallback((termId: string, savedFromRef?: string) => {
+    setState((prev) => {
+      const next = { ...prev.wordBank };
+      if (next[termId]) {
+        delete next[termId];
+      } else {
+        next[termId] = {
+          termId,
+          savedAt: Date.now(),
+          mastered: false,
+          savedFromRef,
+        };
+      }
+      return { ...prev, wordBank: next };
+    });
+  }, []);
+
+  const setWordMastered = useCallback((termId: string, mastered: boolean) => {
+    setState((prev) => {
+      const existing = prev.wordBank[termId];
+      if (!existing) {
+        return {
+          ...prev,
+          wordBank: {
+            ...prev.wordBank,
+            [termId]: { termId, savedAt: Date.now(), mastered },
+          },
+        };
+      }
+      return {
+        ...prev,
+        wordBank: {
+          ...prev.wordBank,
+          [termId]: { ...existing, mastered },
+        },
+      };
+    });
+  }, []);
+
+  const recordShowdownResult = useCallback((correct: boolean, currentStreak: number) => {
+    setState((prev) => ({
+      ...prev,
+      challengeStats: {
+        ...prev.challengeStats,
+        showdownBestStreak: Math.max(prev.challengeStats.showdownBestStreak, currentStreak),
+        showdownTotalCorrect: prev.challengeStats.showdownTotalCorrect + (correct ? 1 : 0),
+        showdownTotalPlayed: prev.challengeStats.showdownTotalPlayed + 1,
+      },
+    }));
+  }, []);
+
+  const recordTimelineResult = useCallback((isPerfect: boolean) => {
+    setState((prev) => ({
+      ...prev,
+      challengeStats: {
+        ...prev.challengeStats,
+        timelinePerfectRounds:
+          prev.challengeStats.timelinePerfectRounds + (isPerfect ? 1 : 0),
+        timelineTotalPlayed: prev.challengeStats.timelineTotalPlayed + 1,
+      },
+    }));
+  }, []);
+
   const resetProgress = useCallback(async () => {
     await studyStorage.clear();
     setState((prev) => ({
       ...DEFAULT_STUDY_STATE,
       theme: prev.theme,
+      companionLanguage: prev.companionLanguage,
+      wordBank: prev.wordBank,
     }));
   }, []);
 
@@ -147,6 +224,14 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const isCompleted = useCallback((id: string) => completedSet.has(id), [completedSet]);
   const isBookmarked = useCallback((id: string) => bookmarkedSet.has(id), [bookmarkedSet]);
+  const isWordSaved = useCallback(
+    (termId: string) => Boolean(state.wordBank[termId]),
+    [state.wordBank],
+  );
+  const wordBankCount = useMemo(
+    () => Object.keys(state.wordBank).length,
+    [state.wordBank],
+  );
 
   const getEraProgress = useCallback(
     (eraId: string) => {
@@ -188,6 +273,13 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       saveNote,
       toggleTheme,
       setTheme,
+      setCompanionLanguage,
+      toggleWordBankTerm,
+      setWordMastered,
+      isWordSaved,
+      wordBankCount,
+      recordShowdownResult,
+      recordTimelineResult,
       resetProgress,
       isCompleted,
       isBookmarked,
@@ -209,6 +301,13 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       saveNote,
       toggleTheme,
       setTheme,
+      setCompanionLanguage,
+      toggleWordBankTerm,
+      setWordMastered,
+      isWordSaved,
+      wordBankCount,
+      recordShowdownResult,
+      recordTimelineResult,
       resetProgress,
       isCompleted,
       isBookmarked,

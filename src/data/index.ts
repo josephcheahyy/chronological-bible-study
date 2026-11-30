@@ -7,6 +7,10 @@ import { JOURNEYS } from './journeys';
 import type { BibleEvent, Book, Character, Era, Journey, Location } from './schema';
 
 export * from './schema';
+export * from './mediaCatalog';
+export * from './worldHistory';
+export * from './bibleGlossary';
+export * from './plainInsights';
 export { ERAS, BOOKS, LOCATIONS, CHARACTERS, EVENTS, JOURNEYS };
 
 export const ERA_MAP = new Map<string, Era>(ERAS.map((e) => [e.id, e]));

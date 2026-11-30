@@ -1,0 +1,198 @@
+export interface WorldHistoryAnchor {
+  id: string;
+  eraId: string;
+  yearLabel: string;
+  yearEstimate: number;
+  title: string;
+  civilization: string;
+  summary: string;
+  bibleConnection: string;
+  wikiTitle: string;
+}
+
+/**
+ * Famous secular world-history anchors synced alongside Biblical Eras
+ * so beginners can instantly orient Bible chronology to recognizable landmarks.
+ */
+export const WORLD_HISTORY_ANCHORS: WorldHistoryAnchor[] = [
+  {
+    id: 'wh-cuneiform',
+    eraId: 'era-creation',
+    yearLabel: 'c. 3200 BC',
+    yearEstimate: -3200,
+    title: 'Invention of Sumerian Cuneiform',
+    civilization: 'Mesopotamia',
+    summary: 'Earliest wedge-shaped clay writing emerges in southern Iraq (Uruk), launching recorded human history.',
+    bibleConnection: 'Same Tigris–Euphrates cradle described in Genesis 2–11.',
+    wikiTitle: 'Cuneiform',
+  },
+  {
+    id: 'wh-pyramid',
+    eraId: 'era-creation',
+    yearLabel: 'c. 2560 BC',
+    yearEstimate: -2560,
+    title: 'Great Pyramid of Giza Built',
+    civilization: 'Old Kingdom Egypt',
+    summary: 'Pharaoh Khufu completes the 146-meter limestone pyramid—the tallest human structure for 3,800 years.',
+    bibleConnection: 'Already 500 years old by the time Abraham visits Egypt in Genesis 12!',
+    wikiTitle: 'Great_Pyramid_of_Giza',
+  },
+  {
+    id: 'wh-hammurabi',
+    eraId: 'era-patriarchs',
+    yearLabel: 'c. 1750 BC',
+    yearEstimate: -1750,
+    title: 'Code of Hammurabi',
+    civilization: 'Old Babylon',
+    summary: 'Babylonian King Hammurabi carves 282 civil & legal statutes on a black diorite stele.',
+    bibleConnection: 'Lists 20 shekels as the exact price of a slave—matching Joseph’s sale in Genesis 37:28.',
+    wikiTitle: 'Code_of_Hammurabi',
+  },
+  {
+    id: 'wh-hatshepsut',
+    eraId: 'era-exodus',
+    yearLabel: 'c. 1479 – 1425 BC',
+    yearEstimate: -1450,
+    title: 'Hatshepsut & Thutmose III',
+    civilization: 'New Kingdom Egypt',
+    summary: 'Egypt’s 18th Dynasty reaches its zenith, projecting military dominance up through Canaan.',
+    bibleConnection: 'Primary imperial backdrop under the Early (1446 BC) Exodus chronology.',
+    wikiTitle: 'Hatshepsut',
+  },
+  {
+    id: 'wh-amarna',
+    eraId: 'era-conquest',
+    yearLabel: 'c. 1360 – 1332 BC',
+    yearEstimate: -1350,
+    title: 'Amarna Letters & King Tutankhamun',
+    civilization: 'Egypt / Canaan',
+    summary: 'Clay tablets from Canaanite rulers plead with Pharaoh Akhenaten for aid against "Habiru" hill-country forces.',
+    bibleConnection: 'Vivid diplomatic snapshot of fractured Canaanite city-states during Joshua’s era.',
+    wikiTitle: 'Tutankhamun',
+  },
+  {
+    id: 'wh-bronze-collapse',
+    eraId: 'era-judges',
+    yearLabel: 'c. 1177 BC',
+    yearEstimate: -1177,
+    title: 'Late Bronze Age Collapse',
+    civilization: 'Mediterranean & Near East',
+    summary: 'Hittite and Mycenaean empires shatter simultaneously; Sea Peoples (including Philistines) settle Canaan’s coast.',
+    bibleConnection: 'Explains the sudden arrival of Philistine iron warriors in Judges (Samson) & 1 Samuel.',
+    wikiTitle: 'Late_Bronze_Age_collapse',
+  },
+  {
+    id: 'wh-phoenicia',
+    eraId: 'era-united-kingdom',
+    yearLabel: 'c. 1000 BC',
+    yearEstimate: -1000,
+    title: 'Phoenician Alphabet & Tyre Maritime Trade',
+    civilization: 'Phoenicia',
+    summary: 'King Hiram of Tyre dominates Mediterranean cedar trade and spreads the 22-letter consonantal alphabet.',
+    bibleConnection: 'Hiram supplies cedar logs and master craftsmen for Solomon’s First Temple (1 Kgs 5).',
+    wikiTitle: 'Phoenician_alphabet',
+  },
+  {
+    id: 'wh-rome-olympics',
+    eraId: 'era-divided-kingdom',
+    yearLabel: '776 / 753 BC',
+    yearEstimate: -753,
+    title: 'First Olympic Games & Founding of Rome',
+    civilization: 'Greece & Italy',
+    summary: 'Classical Greece holds its first Olympiad (776 BC); tradition dates Rome’s founding on the Palatine Hill to 753 BC.',
+    bibleConnection: 'Happening the exact decade Amos, Hosea, and Isaiah begin preaching in Israel & Judah!',
+    wikiTitle: 'Founding_of_Rome',
+  },
+  {
+    id: 'wh-nineveh-falls',
+    eraId: 'era-judah-alone',
+    yearLabel: '612 BC',
+    yearEstimate: -612,
+    title: 'Fall of Nineveh (Assyria Collapses)',
+    civilization: 'Babylon & Media',
+    summary: 'Babylonian and Median armies sack Nineveh, ending the feared Neo-Assyrian Empire forever.',
+    bibleConnection: 'Directly fulfills the prophecy of Nahum and launches Nebuchadnezzar’s march on Jerusalem.',
+    wikiTitle: 'Battle_of_Nineveh_(612_BC)',
+  },
+  {
+    id: 'wh-cyrus-persia',
+    eraId: 'era-exile',
+    yearLabel: '539 BC',
+    yearEstimate: -539,
+    title: 'Rise of Achaemenid Persia',
+    civilization: 'Persia',
+    summary: 'Cyrus the Great unites Media and Persia into the largest empire the ancient world had yet seen.',
+    bibleConnection: 'Ends Judah’s 70-year Babylonian Exile overnight (Daniel 5; Ezra 1).',
+    wikiTitle: 'Cyrus_the_Great',
+  },
+  {
+    id: 'wh-parthenon',
+    eraId: 'era-return',
+    yearLabel: '447 – 432 BC',
+    yearEstimate: -445,
+    title: 'Golden Age of Athens & the Parthenon',
+    civilization: 'Classical Greece',
+    summary: 'Pericles builds the Parthenon while Socrates teaches in Athens—just after Xerxes’ Persian Wars.',
+    bibleConnection: 'Built in the exact same years Nehemiah rebuilds Jerusalem’s shattered walls (445 BC)!',
+    wikiTitle: 'Parthenon',
+  },
+  {
+    id: 'wh-alexander',
+    eraId: 'era-silent-years',
+    yearLabel: '332 BC',
+    yearEstimate: -332,
+    title: 'Alexander the Great Conquers the East',
+    civilization: 'Macedonia / Greece',
+    summary: 'Macedonian conqueror topples Persia and makes Koine Greek the lingua franca from Egypt to India.',
+    bibleConnection: 'Directly sets up the Greek Septuagint and the language of the entire New Testament.',
+    wikiTitle: 'Alexander_the_Great',
+  },
+  {
+    id: 'wh-caesar',
+    eraId: 'era-silent-years',
+    yearLabel: '44 BC',
+    yearEstimate: -44,
+    title: 'Assassination of Julius Caesar',
+    civilization: 'Roman Republic → Empire',
+    summary: 'Caesar’s death ends the Roman Republic; his heir Augustus launches Pax Romana across the Mediterranean.',
+    bibleConnection: 'Caesar Augustus issues the census decree in Luke 2:1 when Jesus is born.',
+    wikiTitle: 'Julius_Caesar',
+  },
+  {
+    id: 'wh-augustus-tiberius',
+    eraId: 'era-gospels',
+    yearLabel: 'AD 14 – 37',
+    yearEstimate: 27,
+    title: 'Reign of Emperor Tiberius',
+    civilization: 'Roman Empire',
+    summary: 'Augustus’s stepson Tiberius rules Rome during the height of Roman road-building and provincial governance.',
+    bibleConnection: 'Luke 3:1 pinpoints John the Baptist & Jesus’ ministry to "the 15th year of Tiberius Caesar."',
+    wikiTitle: 'Tiberius',
+  },
+  {
+    id: 'wh-nero-fire',
+    eraId: 'era-early-church',
+    yearLabel: 'AD 64',
+    yearEstimate: 64,
+    title: 'Great Fire of Rome Under Nero',
+    civilization: 'Roman Empire',
+    summary: 'Catastrophic six-day fire devastates Rome; Emperor Nero blames the new Christian minority.',
+    bibleConnection: 'Sparks the imperial crackdown leading to the martyrdoms of Peter and Paul.',
+    wikiTitle: 'Great_Fire_of_Rome',
+  },
+  {
+    id: 'wh-pompeii',
+    eraId: 'era-later-epistles',
+    yearLabel: 'AD 79',
+    yearEstimate: 79,
+    title: 'Eruption of Mount Vesuvius (Pompeii)',
+    civilization: 'Roman Italy',
+    summary: 'Vesuvius buries Pompeii and Herculaneum in volcanic ash—preserving a snapshot of 1st-century Roman life.',
+    bibleConnection: 'Happens right between Jerusalem’s fall (AD 70) and Apostle John writing Revelation (AD 95).',
+    wikiTitle: 'Pompeii',
+  },
+];
+
+export function getWorldHistoryForEra(eraId: string): WorldHistoryAnchor[] {
+  return WORLD_HISTORY_ANCHORS.filter((a) => a.eraId === eraId);
+}

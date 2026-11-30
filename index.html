@@ -2,8 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Chronos Scripture — Chronological Bible Study Atlas</title>
+    <meta
+      name="description"
+      content="Interactive Chronological Bible Study Atlas with maps, archaeology, bilingual EN/中文/BM reading, and Easy-Read vocabulary."
+    />
+    <meta name="theme-color" content="#fcfaf5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d0c0a" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Chronos" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -11,7 +23,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="antialiased selection:bg-amber-600/20 selection:text-amber-900 dark:selection:bg-amber-400/20 dark:selection:text-amber-200">
+  <body class="antialiased overflow-x-clip selection:bg-amber-600/20 selection:text-amber-900 dark:selection:bg-amber-400/20 dark:selection:text-amber-200">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

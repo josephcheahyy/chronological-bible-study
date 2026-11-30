@@ -1,14 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  Search,
-  Users,
-  GitBranch,
-  Clock,
-  ArrowRight,
-  Sparkles,
-  BookOpen,
-} from 'lucide-react';
+import { Search, Clock, ArrowRight, BookOpen } from 'lucide-react';
 import {
   CHARACTERS,
   CHARACTER_MAP,
@@ -16,12 +8,14 @@ import {
   ERA_MAP,
   EVENT_MAP,
   formatYear,
-  getContemporaries,
   getEventsForCharacter,
   type Character,
   type RoleCategory,
 } from '../data';
 import { useStudy } from '../context/StudyContext';
+import { CharacterPortrait } from '../components/CharacterPortrait';
+import { FamilyTreeGraph } from '../components/FamilyTreeGraph';
+import { LifespanChart } from '../components/LifespanChart';
 
 const ROLE_CATEGORIES: RoleCategory[] = [
   'Patriarch / Matriarch',
@@ -74,17 +68,10 @@ export const CharactersPage: React.FC = () => {
 
   const primaryEra = ERA_MAP.get(activeChar.eraIds[0]);
   const firstEvent = EVENT_MAP.get(activeChar.firstAppearanceEventId);
-  const contemporaries = useMemo(() => getContemporaries(activeChar), [activeChar]);
   const characterEvents = useMemo(
     () => getEventsForCharacter(activeChar.id),
     [activeChar.id],
   );
-  const parents = activeChar.parents
-    .map((id) => CHARACTER_MAP.get(id))
-    .filter((c): c is Character => Boolean(c));
-  const children = activeChar.children
-    .map((id) => CHARACTER_MAP.get(id))
-    .filter((c): c is Character => Boolean(c));
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
@@ -92,14 +79,15 @@ export const CharactersPage: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="text-xs font-mono uppercase tracking-[0.18em] text-amber-800 dark:text-amber-400">
-            Who Appeared First?
+            Who Appeared First & Who Overlapped?
           </span>
           <h1 className="mt-1 font-serif text-4xl font-bold text-stone-900 dark:text-parchment-50">
-            Character First-Appearance Explorer
+            Character First-Appearance & Lifespan Atlas
           </h1>
           <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
-            Sorted chronologically from #1 Adam through the Apostles—with exact lineage links and
-            a live <strong>“Who Lived at the Same Time?”</strong> overlap engine.
+            Sorted chronologically from #1 Adam through the Apostles—with portrait medallions, an
+            interactive <strong>Lifespan Overlap Gantt Chart</strong>, and a visual{' '}
+            <strong>Family Tree Graph</strong>.
           </p>
         </div>
         <div className="font-mono text-xs text-stone-500 dark:text-stone-400">
@@ -174,10 +162,52 @@ export const CharactersPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Mobile / Tablet Horizontal Character Selector Strip (< lg) so Dossier sits right at top */}
+      <div className="lg:hidden space-y-1.5">
+        <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
+          <span className="font-bold uppercase tracking-wider">Select Character</span>
+          <span>Swipe strip →</span>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-2 snap-x">
+          {filteredCharacters.map((ch) => {
+            const era = ERA_MAP.get(ch.eraIds[0]);
+            const isSelected = ch.id === activeChar.id;
+            return (
+              <button
+                key={`mob-${ch.id}`}
+                type="button"
+                onClick={() => selectCharacter(ch.id)}
+                className={`snap-start flex shrink-0 items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${
+                  isSelected
+                    ? 'border-amber-600 bg-amber-50 shadow-sm dark:border-amber-500 dark:bg-amber-950/40'
+                    : 'border-stone-200 bg-white/85 dark:border-stone-800 dark:bg-stone-900/70'
+                }`}
+              >
+                <CharacterPortrait
+                  characterId={ch.id}
+                  name={ch.name}
+                  order={ch.firstAppearanceOrder}
+                  eraColor={era?.color ?? '#8B6F47'}
+                  size="sm"
+                />
+                <div className="pr-1">
+                  <div className="whitespace-nowrap font-serif text-base font-bold text-stone-900 dark:text-parchment-50">
+                    {ch.name}
+                  </div>
+                  <div className="font-mono text-[10px] text-stone-500 dark:text-stone-400">
+                    Era {era?.order}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Master-Detail Split */}
       <div className="grid gap-6 lg:grid-cols-12 items-start">
-        {/* Left: Scrollable Character List */}
-        <div className="lg:col-span-5 space-y-2 max-h-[75vh] overflow-y-auto pr-1">
+        {/* Left (Desktop PC only): Scrollable Character List with Portrait Medallions */}
+        <div className="hidden lg:block lg:col-span-5 space-y-2 max-h-[82vh] overflow-y-auto pr-1">
           {filteredCharacters.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-stone-300 p-8 text-center text-sm text-stone-500 dark:border-stone-700">
               No characters match your filter.
@@ -191,31 +221,32 @@ export const CharactersPage: React.FC = () => {
                   key={ch.id}
                   type="button"
                   onClick={() => selectCharacter(ch.id)}
-                  className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${
+                  className={`flex w-full items-center gap-3.5 rounded-xl border p-3 text-left transition ${
                     isSelected
                       ? 'border-amber-600 bg-amber-50/80 shadow-sm dark:border-amber-500 dark:bg-amber-950/30'
                       : 'border-stone-200 bg-white/80 hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900/60 dark:hover:border-stone-700'
                   }`}
                 >
-                  <div
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-bold text-white shadow-sm"
-                    style={{ backgroundColor: era?.color ?? '#8B6F47' }}
-                  >
-                    #{ch.firstAppearanceOrder}
-                  </div>
+                  <CharacterPortrait
+                    characterId={ch.id}
+                    name={ch.name}
+                    order={ch.firstAppearanceOrder}
+                    eraColor={era?.color ?? '#8B6F47'}
+                    size="sm"
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate font-serif text-lg font-bold text-stone-900 dark:text-parchment-50">
                         {ch.name}
                       </span>
-                      <span className="shrink-0 rounded bg-parchment-100 px-1.5 py-0.5 text-[10px] font-mono text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+                      <span className="shrink-0 rounded bg-parchment-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600 dark:bg-stone-800 dark:text-stone-300">
                         Era {era?.order}
                       </span>
                     </div>
                     <div className="truncate text-xs text-stone-600 dark:text-stone-400">
                       {ch.role}
                     </div>
-                    <div className="mt-0.5 text-[11px] font-mono text-amber-800/90 dark:text-amber-400/90">
+                    <div className="mt-0.5 font-mono text-[11px] text-amber-800/90 dark:text-amber-400/90">
                       1st: {ch.firstAppearanceRef}
                     </div>
                   </div>
@@ -225,46 +256,55 @@ export const CharactersPage: React.FC = () => {
           )}
         </div>
 
-        {/* Right: Detailed Character Dossier */}
-        <section className="lg:col-span-7 sticky top-20 rounded-2xl border border-stone-200 bg-white/90 p-6 shadow-sm space-y-6 dark:border-stone-800 dark:bg-stone-900/80">
-          {/* Top Dossier Banner */}
+        {/* Right: Detailed Character Dossier + Visual Family Tree + Lifespan Gantt Chart */}
+        <section className="min-w-0 lg:col-span-7 lg:sticky lg:top-20 rounded-2xl border border-stone-200 bg-white/90 p-4 sm:p-6 shadow-sm space-y-6 dark:border-stone-800 dark:bg-stone-900/80">
+          {/* Top Dossier Banner with Large Portrait Medallion */}
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 pb-5 dark:border-stone-800">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className="inline-flex items-center rounded-md px-2.5 py-0.5 font-mono text-xs font-bold text-white"
-                  style={{ backgroundColor: primaryEra?.color ?? '#8B6F47' }}
-                >
-                  First Appearance #{activeChar.firstAppearanceOrder}
-                </span>
-                <span className="rounded-md bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-                  {activeChar.roleCategory}
-                </span>
-                <span className="font-mono text-xs text-stone-500 dark:text-stone-400">
-                  {formatYear(activeChar.activeStartYear)} – {formatYear(activeChar.activeEndYear)}
-                </span>
-              </div>
-
-              <h2 className="mt-2.5 font-serif text-4xl font-bold text-stone-900 dark:text-parchment-50">
-                {activeChar.name}
-              </h2>
-              <p className="text-sm font-medium text-amber-800 dark:text-amber-400">
-                {activeChar.role}
-              </p>
-
-              {activeChar.alsoKnownAs.length > 0 && (
-                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400">
-                  <span>Also known as:</span>
-                  {activeChar.alsoKnownAs.map((aka) => (
-                    <span
-                      key={aka}
-                      className="rounded-full bg-parchment-100 px-2 py-0.5 text-stone-700 dark:bg-stone-800 dark:text-stone-300"
-                    >
-                      {aka}
-                    </span>
-                  ))}
+            <div className="flex min-w-0 items-start gap-3.5 sm:gap-4">
+              <CharacterPortrait
+                characterId={activeChar.id}
+                name={activeChar.name}
+                order={activeChar.firstAppearanceOrder}
+                eraColor={primaryEra?.color ?? '#8B6F47'}
+                size="lg"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className="inline-flex items-center rounded-md px-2.5 py-0.5 font-mono text-xs font-bold text-white"
+                    style={{ backgroundColor: primaryEra?.color ?? '#8B6F47' }}
+                  >
+                    First Appearance #{activeChar.firstAppearanceOrder}
+                  </span>
+                  <span className="rounded-md bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                    {activeChar.roleCategory}
+                  </span>
+                  <span className="font-mono text-xs text-stone-500 dark:text-stone-400">
+                    {formatYear(activeChar.activeStartYear)} – {formatYear(activeChar.activeEndYear)}
+                  </span>
                 </div>
-              )}
+
+                <h2 className="mt-2 font-serif text-4xl font-bold text-stone-900 dark:text-parchment-50">
+                  {activeChar.name}
+                </h2>
+                <p className="text-sm font-medium text-amber-800 dark:text-amber-400">
+                  {activeChar.role}
+                </p>
+
+                {activeChar.alsoKnownAs.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400">
+                    <span>Also known as:</span>
+                    {activeChar.alsoKnownAs.map((aka) => (
+                      <span
+                        key={aka}
+                        className="rounded-full bg-parchment-100 px-2 py-0.5 text-stone-700 dark:bg-stone-800 dark:text-stone-300"
+                      >
+                        {aka}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {firstEvent && (
@@ -290,91 +330,17 @@ export const CharactersPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Lineage Links */}
-          {(parents.length > 0 || children.length > 0) && (
-            <div className="rounded-xl border border-stone-200 bg-parchment-50/80 p-4 dark:border-stone-800 dark:bg-stone-950/50">
-              <div className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                <GitBranch className="h-3.5 w-3.5" /> Family Lineage Connections
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {parents.length > 0 && (
-                  <div>
-                    <div className="mb-1.5 text-[11px] font-semibold text-stone-500">Parents</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {parents.map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => selectCharacter(p.id)}
-                          className="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-800 hover:border-amber-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
-                        >
-                          #{p.firstAppearanceOrder} {p.name}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {children.length > 0 && (
-                  <div>
-                    <div className="mb-1.5 text-[11px] font-semibold text-stone-500">
-                      Children / Notable Offspring
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {children.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => selectCharacter(c.id)}
-                          className="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-800 hover:border-amber-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
-                        >
-                          #{c.firstAppearanceOrder} {c.name}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+          {/* Visual Interactive SVG Family Tree */}
+          <FamilyTreeGraph
+            activeChar={activeChar}
+            onSelectCharacter={selectCharacter}
+          />
 
-          {/* Who Lived at the Same Time? */}
-          <div className="rounded-xl border border-amber-300/60 bg-amber-50/50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
-            <div className="mb-2 flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
-                <Sparkles className="h-3.5 w-3.5" /> Who Lived at the Same Time?
-              </div>
-              <span className="font-mono text-[11px] text-amber-800/80 dark:text-amber-400/80">
-                {contemporaries.length} overlapping figure{contemporaries.length === 1 ? '' : 's'}
-              </span>
-            </div>
-            {contemporaries.length === 0 ? (
-              <p className="text-xs text-stone-600 dark:text-stone-400">
-                No other seeded figures overlap this active window directly.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {contemporaries.map((other) => {
-                  const overlapStart = Math.max(activeChar.activeStartYear, other.activeStartYear);
-                  const overlapEnd = Math.min(activeChar.activeEndYear, other.activeEndYear);
-                  return (
-                    <button
-                      key={other.id}
-                      type="button"
-                      onClick={() => selectCharacter(other.id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/80 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 transition hover:border-amber-600 dark:border-amber-800/60 dark:bg-stone-900 dark:text-stone-200"
-                      title={`Estimated overlap: ${formatYear(overlapStart)} – ${formatYear(overlapEnd)}`}
-                    >
-                      <Users className="h-3 w-3 text-amber-700 dark:text-amber-400" />
-                      <span>{other.name}</span>
-                      <span className="font-mono text-[10px] text-stone-400">
-                        ({formatYear(overlapStart)}–{formatYear(overlapEnd)})
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          {/* Interactive Lifespan Overlap Gantt Chart */}
+          <LifespanChart
+            activeChar={activeChar}
+            onSelectCharacter={selectCharacter}
+          />
 
           {/* All Chronological Events Featuring This Character */}
           <div>

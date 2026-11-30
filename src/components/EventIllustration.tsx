@@ -1,17 +1,21 @@
-import React from 'react';
+import React, { useId } from 'react';
 import type { IllustrationMotif } from '../data';
 
 interface EventIllustrationProps {
   motif: IllustrationMotif;
   color: string;
-  caption: string;
-  eraLabel: string;
-  dateLabel: string;
+  caption?: string;
+  eraLabel?: string;
+  dateLabel?: string;
+  /** Compact mode fills parent container cleanly for blur-up / card backdrops */
+  compact?: boolean;
+  className?: string;
 }
 
 /**
- * Deterministic editorial museum-plate SVG illustrations.
- * Guarantees crisp rendering offline with zero broken external image links.
+ * Rich, atmospheric layered editorial museum plates with radial ambient lighting,
+ * depth gradients, and gold-foil archival framing. Serves both as an instant blur-up
+ * placeholder and guaranteed offline fallback.
  */
 export const EventIllustration: React.FC<EventIllustrationProps> = ({
   motif,
@@ -19,127 +23,139 @@ export const EventIllustration: React.FC<EventIllustrationProps> = ({
   caption,
   eraLabel,
   dateLabel,
+  compact = false,
+  className = '',
 }) => {
+  const uid = useId().replace(/:/g, '');
+  const glowId = `glow-${uid}`;
+  const bgId = `bg-${uid}`;
+  const goldId = `gold-${uid}`;
+
   const renderArtwork = () => {
     switch (motif) {
       case 'creation':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.2">
-            <circle cx="240" cy="85" r="52" opacity="0.22" />
-            <circle cx="240" cy="85" r="36" strokeDasharray="3 4" opacity="0.5" />
-            <circle cx="240" cy="85" r="18" fill={color} fillOpacity="0.3" stroke={color} />
-            <path d="M90 132 Q165 110 240 132 T390 132" opacity="0.45" />
-            <path d="M120 144 Q180 128 240 144 T360 144" opacity="0.25" />
+          <g fill="none">
+            <circle cx="240" cy="84" r="64" stroke={`url(#${goldId})`} strokeWidth="1" opacity="0.35" />
+            <circle cx="240" cy="84" r="44" stroke={`url(#${goldId})`} strokeDasharray="3 4" strokeWidth="1.2" opacity="0.65" />
+            <circle cx="240" cy="84" r="22" fill={color} fillOpacity="0.45" stroke={`url(#${goldId})`} strokeWidth="1.8" />
+            <circle cx="240" cy="84" r="10" fill="#fef3c7" fillOpacity="0.8" />
+            <path d="M55 134 Q148 106 240 134 T425 134" stroke="#f5d08a" strokeWidth="1.4" opacity="0.5" />
+            <path d="M85 148 Q162 126 240 148 T395 148" stroke="#f5d08a" strokeWidth="1" opacity="0.3" />
             {[
-              [130, 48],
-              [175, 32],
-              [315, 38],
-              [355, 62],
-              [155, 92],
-              [332, 98],
-            ].map(([cx, cy], idx) => (
-              <circle key={idx} cx={cx} cy={cy} r={idx % 2 === 0 ? 2 : 1.3} fill="currentColor" opacity="0.65" />
+              [118, 44, 2.2],
+              [166, 28, 1.5],
+              [324, 34, 2.2],
+              [366, 60, 1.6],
+              [148, 94, 1.4],
+              [340, 96, 1.8],
+              [290, 26, 1.3],
+            ].map(([cx, cy, r], idx) => (
+              <circle key={idx} cx={cx} cy={cy} r={r} fill="#fef3c7" opacity="0.82" />
             ))}
           </g>
         );
       case 'eden':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <line x1="240" y1="142" x2="240" y2="54" stroke={color} strokeWidth="2.2" />
-            <circle cx="240" cy="58" r="34" fill={color} fillOpacity="0.16" stroke={color} />
-            <path d="M240 88 C220 75 215 62 225 48 M240 82 C260 72 266 58 256 46" opacity="0.7" />
-            <path d="M115 142 Q175 130 240 142 Q305 130 365 142" opacity="0.45" />
-            <path d="M200 142 Q220 155 185 162 M280 142 Q260 155 295 162" opacity="0.35" />
+          <g fill="none">
+            <ellipse cx="240" cy="144" rx="135" ry="14" fill={color} fillOpacity="0.25" />
+            <line x1="240" y1="142" x2="240" y2="54" stroke={`url(#${goldId})`} strokeWidth="3" />
+            <circle cx="240" cy="56" r="38" fill={color} fillOpacity="0.32" stroke={`url(#${goldId})`} strokeWidth="1.4" />
+            <circle cx="222" cy="52" r="20" fill="#fef3c7" fillOpacity="0.12" />
+            <circle cx="258" cy="52" r="20" fill="#fef3c7" fillOpacity="0.12" />
+            <path d="M240 88 C218 74 214 60 226 45 M240 82 C262 70 266 56 254 43" stroke="#f5d08a" strokeWidth="1.5" opacity="0.85" />
+            <path d="M180 144 Q212 158 176 168 M300 144 Q268 158 304 168" stroke="#fde68a" strokeWidth="1.2" opacity="0.45" />
           </g>
         );
       case 'flood':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <path d="M130 112 A110 85 0 0 1 350 112" stroke={color} strokeWidth="2" strokeDasharray="5 3" opacity="0.7" />
-            <path d="M148 112 A92 70 0 0 1 332 112" opacity="0.3" />
-            <polygon points="180,108 300,108 286,128 194,128" fill={color} fillOpacity="0.22" stroke={color} />
-            <rect x="206" y="96" width="68" height="12" opacity="0.65" />
-            <path d="M95 136 Q130 126 165 136 T235 136 T305 136 T375 136" opacity="0.55" />
-            <path d="M110 148 Q145 138 180 148 T250 148 T320 148 T365 148" opacity="0.3" />
+          <g fill="none">
+            <path d="M115 114 A125 90 0 0 1 365 114" stroke={`url(#${goldId})`} strokeWidth="2.4" strokeDasharray="6 3" opacity="0.85" />
+            <path d="M138 114 A102 74 0 0 1 342 114" stroke={color} strokeWidth="2" opacity="0.55" />
+            <polygon points="172,106 308,106 292,130 188,130" fill={color} fillOpacity="0.5" stroke={`url(#${goldId})`} strokeWidth="1.5" />
+            <rect x="200" y="92" width="80" height="14" fill="#fef3c7" fillOpacity="0.18" stroke="#f5d08a" strokeWidth="1.2" />
+            <path d="M75 138 Q115 126 155 138 T235 138 T315 138 T395 138" stroke="#fde68a" strokeWidth="1.6" opacity="0.6" />
+            <path d="M90 152 Q130 140 170 152 T250 152 T330 152 T390 152" stroke="#fde68a" strokeWidth="1.1" opacity="0.35" />
           </g>
         );
       case 'babel':
       case 'ziggurat':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <rect x="140" y="122" width="200" height="22" fill={color} fillOpacity="0.16" stroke={color} />
-            <rect x="164" y="98" width="152" height="24" fill={color} fillOpacity="0.22" stroke={color} />
-            <rect x="190" y="74" width="100" height="24" fill={color} fillOpacity="0.28" stroke={color} />
-            <rect x="214" y="52" width="52" height="22" fill={color} fillOpacity="0.36" stroke={color} />
-            <line x1="240" y1="144" x2="240" y2="74" strokeDasharray="2 3" opacity="0.55" />
-            <path d="M110 144 H370" opacity="0.5" />
+          <g fill="none">
+            <rect x="128" y="122" width="224" height="24" fill={color} fillOpacity="0.35" stroke={`url(#${goldId})`} strokeWidth="1.3" />
+            <rect x="156" y="96" width="168" height="26" fill={color} fillOpacity="0.45" stroke={`url(#${goldId})`} strokeWidth="1.3" />
+            <rect x="184" y="70" width="112" height="26" fill={color} fillOpacity="0.55" stroke={`url(#${goldId})`} strokeWidth="1.3" />
+            <rect x="210" y="46" width="60" height="24" fill={color} fillOpacity="0.65" stroke={`url(#${goldId})`} strokeWidth="1.5" />
+            <line x1="240" y1="146" x2="240" y2="70" stroke="#fef3c7" strokeDasharray="2 3" strokeWidth="1.4" opacity="0.7" />
+            <path d="M85 146 H395" stroke="#f5d08a" strokeWidth="1.2" opacity="0.5" />
           </g>
         );
       case 'tent-journey':
       case 'job-suffering':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <polygon points="165,134 240,68 315,134" fill={color} fillOpacity="0.2" stroke={color} />
-            <polygon points="222,134 240,98 258,134" fill="currentColor" fillOpacity="0.12" />
-            <path d="M105 134 H375" opacity="0.45" />
-            <circle cx="330" cy="48" r="14" stroke={color} opacity="0.65" />
+          <g fill="none">
+            <polygon points="150,136 240,60 330,136" fill={color} fillOpacity="0.4" stroke={`url(#${goldId})`} strokeWidth="1.6" />
+            <polygon points="218,136 240,94 262,136" fill="#0d0c0a" fillOpacity="0.55" stroke="#f5d08a" strokeWidth="1.1" />
+            <path d="M85 136 H395" stroke="#f5d08a" strokeWidth="1.2" opacity="0.5" />
+            <circle cx="342" cy="46" r="15" fill="#fef3c7" fillOpacity="0.22" stroke={`url(#${goldId})`} strokeWidth="1.3" />
             {[
-              [135, 52],
-              [162, 36],
-              [195, 44],
-              [286, 40],
+              [122, 48],
+              [154, 32],
+              [194, 42],
+              [290, 36],
             ].map(([cx, cy], i) => (
-              <circle key={i} cx={cx} cy={cy} r="1.8" fill="currentColor" opacity="0.6" />
+              <circle key={i} cx={cx} cy={cy} r="2" fill="#fef3c7" opacity="0.75" />
             ))}
           </g>
         );
       case 'egypt-pyramid':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <polygon points="135,138 220,52 305,138" fill={color} fillOpacity="0.2" stroke={color} />
-            <polygon points="240,138 302,78 364,138" fill={color} fillOpacity="0.12" opacity="0.8" />
-            <line x1="220" y1="52" x2="248" y2="138" opacity="0.35" />
-            <path d="M95 138 H385" opacity="0.5" />
-            <circle cx="145" cy="48" r="13" fill={color} fillOpacity="0.25" stroke={color} />
+          <g fill="none">
+            <polygon points="122,140 218,46 314,140" fill={color} fillOpacity="0.42" stroke={`url(#${goldId})`} strokeWidth="1.6" />
+            <polygon points="236,140 304,74 372,140" fill={color} fillOpacity="0.26" stroke="#f5d08a" strokeWidth="1.1" opacity="0.8" />
+            <line x1="218" y1="46" x2="250" y2="140" stroke="#fef3c7" strokeWidth="1.1" opacity="0.45" />
+            <circle cx="136" cy="44" r="16" fill="#fef3c7" fillOpacity="0.28" stroke={`url(#${goldId})`} strokeWidth="1.4" />
+            <path d="M80 140 H400" stroke="#f5d08a" strokeWidth="1.2" opacity="0.5" />
           </g>
         );
       case 'burning-bush':
       case 'prophets-fire':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
+          <g fill="none">
+            <circle cx="240" cy="88" r="62" stroke={`url(#${goldId})`} strokeDasharray="3 5" strokeWidth="1.1" opacity="0.4" />
             <path
-              d="M240 36 C262 66 278 86 266 112 C258 128 248 134 240 134 C232 134 222 128 214 112 C202 86 218 66 240 36 Z"
+              d="M240 28 C266 62 284 86 270 116 C260 132 250 138 240 138 C230 138 220 132 210 116 C196 86 214 62 240 28 Z"
               fill={color}
-              fillOpacity="0.24"
-              stroke={color}
+              fillOpacity="0.52"
+              stroke={`url(#${goldId})`}
+              strokeWidth="1.6"
             />
             <path
-              d="M240 62 C251 82 258 96 250 112 C246 120 243 124 240 124 C237 124 234 120 230 112 C222 96 229 82 240 62 Z"
-              fill={color}
-              fillOpacity="0.35"
+              d="M240 58 C254 80 262 96 252 114 C247 124 244 128 240 128 C236 128 233 124 228 114 C218 96 226 80 240 58 Z"
+              fill="#fef3c7"
+              fillOpacity="0.55"
             />
-            <path d="M160 138 L240 124 L320 138" opacity="0.45" />
-            <circle cx="240" cy="88" r="54" strokeDasharray="3 5" opacity="0.3" />
+            <path d="M148 142 L240 126 L332 142" stroke="#f5d08a" strokeWidth="1.3" opacity="0.5" />
           </g>
         );
       case 'exodus-sea':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <path d="M100 138 C145 138 175 62 205 62 L205 138" fill={color} fillOpacity="0.18" stroke={color} />
-            <path d="M380 138 C335 138 305 62 275 62 L275 138" fill={color} fillOpacity="0.18" stroke={color} />
-            <path d="M215 138 L230 68 M265 138 L250 68" strokeDasharray="3 3" opacity="0.55" />
-            <path d="M100 138 H380" opacity="0.6" />
+          <g fill="none">
+            <path d="M85 140 C138 140 172 56 204 56 L204 140 Z" fill={color} fillOpacity="0.4" stroke={`url(#${goldId})`} strokeWidth="1.5" />
+            <path d="M395 140 C342 140 308 56 276 56 L276 140 Z" fill={color} fillOpacity="0.4" stroke={`url(#${goldId})`} strokeWidth="1.5" />
+            <path d="M214 140 L230 62 M266 140 L250 62" stroke="#fef3c7" strokeDasharray="3 3" strokeWidth="1.3" opacity="0.65" />
+            <path d="M85 140 H395" stroke="#f5d08a" strokeWidth="1.5" opacity="0.6" />
           </g>
         );
       case 'sinai-tablets':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <path d="M178 132 V62 A24 24 0 0 1 226 62 V132 Z" fill={color} fillOpacity="0.2" stroke={color} />
-            <path d="M254 132 V62 A24 24 0 0 1 302 62 V132 Z" fill={color} fillOpacity="0.2" stroke={color} />
-            {[74, 86, 98, 110, 120].map((y) => (
+          <g fill="none">
+            <path d="M172 136 V60 A28 28 0 0 1 228 60 V136 Z" fill={color} fillOpacity="0.42" stroke={`url(#${goldId})`} strokeWidth="1.7" />
+            <path d="M252 136 V60 A28 28 0 0 1 308 60 V136 Z" fill={color} fillOpacity="0.42" stroke={`url(#${goldId})`} strokeWidth="1.7" />
+            {[72, 85, 98, 111, 123].map((y) => (
               <React.Fragment key={y}>
-                <line x1="188" y1={y} x2="216" y2={y} opacity="0.55" />
-                <line x1="264" y1={y} x2="292" y2={y} opacity="0.55" />
+                <line x1="184" y1={y} x2="216" y2={y} stroke="#fef3c7" strokeWidth="1.3" opacity="0.7" />
+                <line x1="264" y1={y} x2="296" y2={y} stroke="#fef3c7" strokeWidth="1.3" opacity="0.7" />
               </React.Fragment>
             ))}
           </g>
@@ -147,117 +163,117 @@ export const EventIllustration: React.FC<EventIllustrationProps> = ({
       case 'tabernacle':
       case 'solomon-temple':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <rect x="130" y="52" width="220" height="82" strokeDasharray="4 3" opacity="0.45" />
-            <rect x="172" y="68" width="136" height="50" fill={color} fillOpacity="0.18" stroke={color} />
-            <rect x="172" y="68" width="50" height="50" fill={color} fillOpacity="0.28" stroke={color} />
-            <circle cx="197" cy="93" r="9" fill={color} fillOpacity="0.4" />
-            <circle cx="328" cy="93" r="7" opacity="0.6" />
-            <line x1="308" y1="68" x2="308" y2="118" strokeWidth="2.4" stroke={color} />
+          <g fill="none">
+            <rect x="118" y="48" width="244" height="90" stroke="#f5d08a" strokeDasharray="4 3" strokeWidth="1.2" opacity="0.55" />
+            <rect x="164" y="66" width="152" height="54" fill={color} fillOpacity="0.38" stroke={`url(#${goldId})`} strokeWidth="1.6" />
+            <rect x="164" y="66" width="56" height="54" fill={color} fillOpacity="0.58" stroke={`url(#${goldId})`} strokeWidth="1.6" />
+            <circle cx="192" cy="93" r="11" fill="#fef3c7" fillOpacity="0.65" />
+            <circle cx="336" cy="93" r="8" stroke="#fef3c7" strokeWidth="1.4" opacity="0.75" />
           </g>
         );
       case 'conquest-wall':
       case 'divided-kingdom':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <path d="M120 136 V74 H150 V88 H180 V74 H215 V136" fill={color} fillOpacity="0.2" stroke={color} />
-            <path d="M265 136 V74 H300 V88 H330 V74 H360 V136" fill={color} fillOpacity="0.16" stroke={color} />
-            <line x1="240" y1="42" x2="240" y2="144" strokeDasharray="4 4" stroke={color} opacity="0.7" />
-            <path d="M100 136 H380" opacity="0.5" />
+          <g fill="none">
+            <path d="M110 138 V70 H144 V86 H178 V70 H216 V138 Z" fill={color} fillOpacity="0.42" stroke={`url(#${goldId})`} strokeWidth="1.5" />
+            <path d="M264 138 V70 H302 V86 H336 V70 H370 V138 Z" fill={color} fillOpacity="0.32" stroke={`url(#${goldId})`} strokeWidth="1.5" />
+            <line x1="240" y1="36" x2="240" y2="148" stroke="#fef3c7" strokeDasharray="4 4" strokeWidth="1.4" opacity="0.75" />
           </g>
         );
       case 'crown-harp':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.4">
+          <g fill="none">
             <polygon
-              points="170,122 184,68 214,96 240,56 266,96 296,68 310,122"
+              points="162,122 178,62 212,96 240,50 268,96 302,62 318,122"
               fill={color}
-              fillOpacity="0.24"
-              stroke={color}
+              fillOpacity="0.46"
+              stroke={`url(#${goldId})`}
+              strokeWidth="1.8"
             />
-            <rect x="170" y="122" width="140" height="12" fill={color} fillOpacity="0.35" stroke={color} />
-            <circle cx="240" cy="48" r="4" fill={color} />
+            <rect x="162" y="122" width="156" height="14" fill={color} fillOpacity="0.62" stroke={`url(#${goldId})`} strokeWidth="1.6" />
+            <circle cx="240" cy="42" r="5" fill="#fef3c7" />
           </g>
         );
       case 'exile-babylon':
       case 'cyrus-cylinder':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <ellipse cx="165" cy="94" rx="16" ry="34" fill={color} fillOpacity="0.25" stroke={color} />
-            <ellipse cx="315" cy="94" rx="16" ry="34" stroke={color} />
-            <line x1="165" y1="60" x2="315" y2="60" stroke={color} />
-            <line x1="165" y1="128" x2="315" y2="128" stroke={color} />
-            {[74, 84, 94, 104, 114].map((y) => (
-              <line key={y} x1="190" y1={y} x2="292" y2={y} strokeDasharray="8 4 3 4" opacity="0.5" />
+          <g fill="none">
+            <ellipse cx="158" cy="92" rx="18" ry="38" fill={color} fillOpacity="0.52" stroke={`url(#${goldId})`} strokeWidth="1.6" />
+            <ellipse cx="322" cy="92" rx="18" ry="38" fill={color} fillOpacity="0.22" stroke={`url(#${goldId})`} strokeWidth="1.6" />
+            <line x1="158" y1="54" x2="322" y2="54" stroke={`url(#${goldId})`} strokeWidth="1.6" />
+            <line x1="158" y1="130" x2="322" y2="130" stroke={`url(#${goldId})`} strokeWidth="1.6" />
+            {[70, 81, 92, 103, 114].map((y) => (
+              <line key={y} x1="186" y1={y} x2="298" y2={y} stroke="#fef3c7" strokeDasharray="9 4 3 4" strokeWidth="1.2" opacity="0.6" />
             ))}
           </g>
         );
       case 'silent-years':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <path d="M150 136 H330 M162 64 H318" stroke={color} strokeWidth="2" />
-            <polygon points="154,64 240,36 326,64" fill={color} fillOpacity="0.18" stroke={color} />
-            {[178, 212, 268, 302].map((x) => (
-              <rect key={x} x={x} y="64" width="12" height="72" fill={color} fillOpacity="0.14" />
+          <g fill="none">
+            <polygon points="146,64 240,32 334,64" fill={color} fillOpacity="0.4" stroke={`url(#${goldId})`} strokeWidth="1.6" />
+            {[172, 208, 260, 296].map((x) => (
+              <rect key={x} x={x} y="64" width="14" height="74" fill={color} fillOpacity="0.34" stroke="#f5d08a" strokeWidth="1.1" />
             ))}
+            <path d="M142 138 H338" stroke={`url(#${goldId})`} strokeWidth="2.4" />
           </g>
         );
       case 'nativity-star':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <path d="M240 28 L248 64 L284 72 L248 80 L240 116 L232 80 L196 72 L232 64 Z" fill={color} fillOpacity="0.28" stroke={color} />
-            <circle cx="240" cy="72" r="44" strokeDasharray="2 5" opacity="0.35" />
-            <path d="M120 138 Q180 116 240 132 Q300 118 360 138" opacity="0.5" />
+          <g fill="none">
+            <circle cx="240" cy="70" r="50" stroke={`url(#${goldId})`} strokeDasharray="2 5" strokeWidth="1.2" opacity="0.55" />
+            <path d="M240 22 L250 60 L288 70 L250 80 L240 118 L230 80 L192 70 L230 60 Z" fill="#fef3c7" fillOpacity="0.55" stroke={`url(#${goldId})`} strokeWidth="1.6" />
+            <path d="M105 140 Q175 114 240 132 Q305 116 375 140" stroke="#f5d08a" strokeWidth="1.4" opacity="0.6" />
           </g>
         );
       case 'galilee-ministry':
       case 'mediterranean-ship':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <path d="M175 112 Q240 136 305 112 Z" fill={color} fillOpacity="0.28" stroke={color} />
-            <line x1="240" y1="112" x2="240" y2="44" stroke={color} strokeWidth="1.8" />
-            <path d="M240 48 Q284 76 278 104 L240 104 Z" fill={color} fillOpacity="0.18" stroke={color} />
-            <path d="M110 134 Q150 124 190 134 T270 134 T350 134" opacity="0.5" />
+          <g fill="none">
+            <path d="M168 112 Q240 140 312 112 Z" fill={color} fillOpacity="0.55" stroke={`url(#${goldId})`} strokeWidth="1.6" />
+            <line x1="240" y1="112" x2="240" y2="38" stroke={`url(#${goldId})`} strokeWidth="2" />
+            <path d="M240 44 Q292 74 282 104 L240 104 Z" fill="#fef3c7" fillOpacity="0.3" stroke="#f5d08a" strokeWidth="1.3" />
+            <path d="M95 138 Q138 126 181 138 T267 138 T353 138" stroke="#fde68a" strokeWidth="1.4" opacity="0.6" />
           </g>
         );
       case 'cross-empty-tomb':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.4">
-            <circle cx="240" cy="86" r="52" stroke={color} opacity="0.25" />
-            <line x1="240" y1="36" x2="240" y2="138" stroke={color} strokeWidth="3.2" />
-            <line x1="204" y1="68" x2="276" y2="68" stroke={color} strokeWidth="3.2" />
-            <path d="M150 138 Q240 120 330 138" opacity="0.45" />
+          <g fill="none">
+            <circle cx="240" cy="86" r="56" fill={color} fillOpacity="0.22" stroke={`url(#${goldId})`} strokeWidth="1.3" opacity="0.7" />
+            <line x1="240" y1="30" x2="240" y2="142" stroke={`url(#${goldId})`} strokeWidth="4" />
+            <line x1="200" y1="66" x2="280" y2="66" stroke={`url(#${goldId})`} strokeWidth="4" />
+            <path d="M135 142 Q240 120 345 142" stroke="#f5d08a" strokeWidth="1.3" opacity="0.55" />
           </g>
         );
       case 'pentecost-flame':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            {[180, 210, 240, 270, 300].map((x, idx) => {
-              const h = idx === 2 ? 48 : idx === 1 || idx === 3 ? 38 : 28;
+          <g fill="none">
+            {[174, 207, 240, 273, 306].map((x, idx) => {
+              const h = idx === 2 ? 56 : idx === 1 || idx === 3 ? 42 : 30;
               return (
                 <path
                   key={x}
-                  d={`M${x} ${118 - h} C${x + 12} ${118 - h / 2} ${x + 10} 118 ${x} 118 C${x - 10} 118 ${x - 12} ${118 - h / 2} ${x} ${118 - h} Z`}
-                  fill={color}
-                  fillOpacity={idx === 2 ? 0.35 : 0.2}
-                  stroke={color}
+                  d={`M${x} ${124 - h} C${x + 14} ${124 - h / 2} ${x + 12} 124 ${x} 124 C${x - 12} 124 ${x - 14} ${124 - h / 2} ${x} ${124 - h} Z`}
+                  fill={idx === 2 ? '#fef3c7' : color}
+                  fillOpacity={idx === 2 ? 0.65 : 0.45}
+                  stroke={`url(#${goldId})`}
+                  strokeWidth="1.4"
                 />
               );
             })}
-            <path d="M140 134 H340" opacity="0.4" />
+            <path d="M126 138 H354" stroke="#f5d08a" strokeWidth="1.3" opacity="0.5" />
           </g>
         );
       case 'patmos-vision':
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <circle cx="240" cy="88" r="50" stroke={color} opacity="0.45" />
-            <circle cx="240" cy="88" r="34" strokeDasharray="3 3" opacity="0.5" />
-            <circle cx="240" cy="88" r="14" fill={color} fillOpacity="0.3" stroke={color} />
+          <g fill="none">
+            <circle cx="240" cy="88" r="54" stroke={`url(#${goldId})`} strokeWidth="1.4" opacity="0.6" />
+            <circle cx="240" cy="88" r="36" stroke="#fef3c7" strokeDasharray="3 3" strokeWidth="1.2" opacity="0.6" />
+            <circle cx="240" cy="88" r="16" fill="#fef3c7" fillOpacity="0.45" stroke={`url(#${goldId})`} strokeWidth="1.6" />
             {[0, 51, 103, 154, 206, 257, 309].map((deg) => {
               const rad = (deg * Math.PI) / 180;
-              const cx = 240 + Math.cos(rad) * 42;
-              const cy = 88 + Math.sin(rad) * 42;
-              return <circle key={deg} cx={cx} cy={cy} r="3.5" fill={color} />;
+              const cx = 240 + Math.cos(rad) * 45;
+              const cy = 88 + Math.sin(rad) * 45;
+              return <circle key={deg} cx={cx} cy={cy} r="4" fill="#fef3c7" />;
             })}
           </g>
         );
@@ -265,39 +281,78 @@ export const EventIllustration: React.FC<EventIllustrationProps> = ({
       case 'epistle-scroll':
       default:
         return (
-          <g stroke="currentColor" fill="none" strokeWidth="1.3">
-            <rect x="165" y="54" width="150" height="78" rx="4" fill={color} fillOpacity="0.16" stroke={color} />
-            <rect x="153" y="48" width="14" height="90" rx="6" fill={color} fillOpacity="0.3" stroke={color} />
-            <rect x="313" y="48" width="14" height="90" rx="6" fill={color} fillOpacity="0.3" stroke={color} />
-            {[72, 86, 100, 114].map((y) => (
-              <line key={y} x1="184" y1={y} x2="296" y2={y} opacity="0.5" />
+          <g fill="none">
+            <rect x="160" y="50" width="160" height="84" rx="4" fill={color} fillOpacity="0.38" stroke={`url(#${goldId})`} strokeWidth="1.5" />
+            <rect x="146" y="44" width="16" height="96" rx="7" fill={color} fillOpacity="0.62" stroke={`url(#${goldId})`} strokeWidth="1.5" />
+            <rect x="318" y="44" width="16" height="96" rx="7" fill={color} fillOpacity="0.62" stroke={`url(#${goldId})`} strokeWidth="1.5" />
+            {[70, 85, 100, 115].map((y) => (
+              <line key={y} x1="182" y1={y} x2="298" y2={y} stroke="#fef3c7" strokeWidth="1.3" opacity="0.65" />
             ))}
           </g>
         );
     }
   };
 
+  const svgContent = (
+    <svg
+      viewBox="0 0 480 176"
+      preserveAspectRatio="xMidYMid slice"
+      className={compact ? `h-full w-full ${className}` : `h-44 w-full ${className}`}
+      role="img"
+      aria-label={caption ?? eraLabel ?? 'Historical plate illustration'}
+    >
+      <defs>
+        <linearGradient id={bgId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#1b1815" />
+          <stop offset="50%" stopColor="#26201b" />
+          <stop offset="100%" stopColor="#13110e" />
+        </linearGradient>
+        <radialGradient id={glowId} cx="50%" cy="46%" r="55%">
+          <stop offset="0%" stopColor={color} stopOpacity="0.62" />
+          <stop offset="60%" stopColor={color} stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#0d0c0a" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={goldId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fde68a" />
+          <stop offset="50%" stopColor="#d97706" />
+          <stop offset="100%" stopColor="#fef3c7" />
+        </linearGradient>
+      </defs>
+
+      <rect width="480" height="176" fill={`url(#${bgId})`} />
+      <rect width="480" height="176" fill={`url(#${glowId})`} />
+      {/* Subtle museum-foil corner frame */}
+      <path
+        d="M16 30 V14 H32 M464 30 V14 H448 M16 146 V162 H32 M464 146 V162 H448"
+        stroke={`url(#${goldId})`}
+        strokeWidth="1.2"
+        opacity="0.45"
+        fill="none"
+      />
+      {renderArtwork()}
+    </svg>
+  );
+
+  if (compact) {
+    return svgContent;
+  }
+
   return (
-    <figure className="overflow-hidden rounded-xl border border-stone-200/80 bg-parchment-100/80 dark:border-stone-800 dark:bg-stone-900/70">
-      <div className="relative flex flex-col items-center justify-center px-4 pt-3 pb-2 text-stone-700 dark:text-stone-300">
-        <div className="flex w-full items-center justify-between text-[10px] font-mono uppercase tracking-[0.18em] text-stone-500 dark:text-stone-400">
-          <span>{eraLabel}</span>
-          <span>{dateLabel}</span>
-        </div>
-        <svg
-          viewBox="0 0 480 172"
-          className="h-36 w-full max-w-[440px]"
-          role="img"
-          aria-label={caption}
-        >
-          {/* Decorative archival corner rules */}
-          <path d="M16 28 V14 H30 M464 28 V14 H450 M16 144 V158 H30 M464 144 V158 H450" stroke="currentColor" strokeWidth="1" opacity="0.25" fill="none" />
-          {renderArtwork()}
-        </svg>
+    <figure className="overflow-hidden rounded-xl border border-stone-200/90 bg-stone-950 shadow-sm dark:border-stone-800">
+      <div className="relative">
+        {svgContent}
+        {(eraLabel || dateLabel) && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-stone-950/80 to-transparent px-4 py-2 text-[10px] font-mono uppercase tracking-[0.18em] text-amber-200/90">
+            <span>{eraLabel}</span>
+            <span>{dateLabel}</span>
+          </div>
+        )}
       </div>
-      <figcaption className="border-t border-stone-200/70 bg-parchment-200/40 px-4 py-2 text-center font-serif text-xs italic text-stone-600 dark:border-stone-800 dark:bg-stone-950/50 dark:text-stone-400">
-        {caption}
-      </figcaption>
+      {caption && (
+        <figcaption className="border-t border-stone-800 bg-stone-925 px-4 py-2 text-center font-serif text-xs italic text-stone-300">
+          {caption}
+        </figcaption>
+      )}
     </figure>
   );
 };

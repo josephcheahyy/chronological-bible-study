@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
   Filter,
@@ -12,18 +13,25 @@ import {
   Landmark,
   AlertTriangle,
   X,
+  LayoutGrid,
+  List,
+  ChevronDown,
 } from 'lucide-react';
 import {
   BOOKS,
   CHARACTERS,
   ERAS,
   EVENTS,
+  EVENT_MEDIA,
   LOCATION_MAP,
+  getWorldHistoryForEra,
   type BibleEvent,
   type ParallelTrack,
   type TestamentScope,
+  type WorldHistoryAnchor,
 } from '../data';
 import { useStudy } from '../context/StudyContext';
+import { HistoricalMedia } from '../components/HistoricalMedia';
 
 const TRACK_LABELS: Record<ParallelTrack, string> = {
   main: 'Main Narrative Spine',
@@ -45,6 +53,8 @@ export const TimelinePage: React.FC = () => {
   const [trackFilter, setTrackFilter] = useState<'all' | ParallelTrack>('all');
   const [savedOnly, setSavedOnly] = useState(false);
   const [query, setQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'storyboard' | 'compact'>('storyboard');
+  const [expandedAnchorId, setExpandedAnchorId] = useState<string | null>(null);
 
   const handleSelectEra = (eraId: string) => {
     setSelectedEra(eraId);
@@ -99,14 +109,160 @@ export const TimelinePage: React.FC = () => {
     return ERAS.map((era) => ({
       era,
       events: filteredEvents.filter((e) => e.eraId === era.id),
+      worldAnchors: getWorldHistoryForEra(era.id),
     })).filter((g) => g.events.length > 0);
   }, [filteredEvents]);
+
+  const renderWorldHistoryStrip = (anchors: WorldHistoryAnchor[], eraColor: string) => {
+    if (anchors.length === 0) return null;
+    const expanded = anchors.find((a) => a.id === expandedAnchorId) ?? null;
+
+    return (
+      <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 dark:border-amber-900/50 dark:bg-amber-950/20">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
+            <Globe2 className="h-3.5 w-3.5" /> World History Sync:
+          </span>
+          {anchors.map((anchor) => {
+            const isOpen = anchor.id === expandedAnchorId;
+            return (
+              <button
+                key={anchor.id}
+                type="button"
+                onClick={() => setExpandedAnchorId(isOpen ? null : anchor.id)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                  isOpen
+                    ? 'border-amber-700 bg-amber-900 text-amber-50 dark:border-amber-400 dark:bg-amber-500 dark:text-stone-950'
+                    : 'border-amber-300/80 bg-white/90 text-stone-800 hover:border-amber-600 dark:border-amber-800/60 dark:bg-stone-900 dark:text-stone-200'
+                }`}
+              >
+                <span className="font-mono text-[10px] opacity-80">{anchor.yearLabel}</span>
+                <span>{anchor.title}</span>
+                <ChevronDown
+                  className={`h-3 w-3 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        <AnimatePresence>
+          {expanded && (
+            <motion.div
+              key={expanded.id}
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-hidden"
+            >
+              <div className="mt-3 grid gap-3 rounded-xl border border-stone-200 bg-white/95 p-3 sm:grid-cols-12 dark:border-stone-800 dark:bg-stone-900/95">
+                <div className="sm:col-span-4">
+                  <HistoricalMedia
+                    wikiTitle={expanded.wikiTitle}
+                    creditLabel={`${expanded.title} (${expanded.civilization})`}
+                    fallbackMotif="ziggurat"
+                    eraColor={eraColor}
+                    aspectClass="h-28"
+                    className="rounded-lg"
+                  />
+                </div>
+                <div className="sm:col-span-8 flex flex-col justify-center space-y-1.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-stone-900 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                      {expanded.yearLabel}
+                    </span>
+                    <span className="font-semibold text-stone-600 dark:text-stone-400">
+                      {expanded.civilization}
+                    </span>
+                  </div>
+                  <h4 className="font-serif text-lg font-bold text-stone-900 dark:text-parchment-50">
+                    {expanded.title}
+                  </h4>
+                  <p className="text-stone-700 dark:text-stone-300">{expanded.summary}</p>
+                  <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
+                    <strong>Bible Sync:</strong> {expanded.bibleConnection}
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  };
 
   const renderEventCard = (evt: BibleEvent, eraColor: string) => {
     const completed = isCompleted(evt.id);
     const saved = isBookmarked(evt.id);
     const primaryLocation = evt.locationIds[0] ? LOCATION_MAP.get(evt.locationIds[0]) : null;
     const isParallel = evt.parallelTrack !== 'main';
+    const media = EVENT_MEDIA[evt.id];
+
+    if (viewMode === 'compact') {
+      return (
+        <article
+          key={evt.id}
+          onClick={() => openEvent(evt.id)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openEvent(evt.id);
+            }
+          }}
+          className={`group flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition hover:border-amber-600/70 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-amber-600 ${
+            isParallel
+              ? 'border-indigo-200/90 bg-indigo-50/40 dark:border-indigo-900/60 dark:bg-indigo-950/20'
+              : 'border-stone-200 bg-white/90 dark:border-stone-800 dark:bg-stone-900/75'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className="inline-flex h-6 min-w-7 shrink-0 items-center justify-center rounded-md px-1 font-mono text-[11px] font-bold text-white"
+              style={{ backgroundColor: eraColor }}
+            >
+              #{evt.chronologicalOrder}
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h4 className="truncate font-serif text-lg font-bold text-stone-900 group-hover:text-amber-800 dark:text-parchment-50 dark:group-hover:text-amber-400">
+                  {evt.title}
+                </h4>
+                {isParallel && (
+                  <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200">
+                    {TRACK_LABELS[evt.parallelTrack]}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 text-[11px] text-stone-500 dark:text-stone-400">
+                <span className="font-mono">{evt.dateLabel}</span>
+                <span className="font-mono text-amber-800 dark:text-amber-400">
+                  {evt.scriptureRefs[0]}
+                </span>
+                {primaryLocation && <span>{primaryLocation.ancientName}</span>}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleComplete(evt.id);
+            }}
+            aria-label={completed ? 'Mark unstudied' : 'Mark studied'}
+            className={`shrink-0 rounded-full p-1 transition ${
+              completed
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-stone-300 hover:text-stone-600 dark:text-stone-600'
+            }`}
+          >
+            {completed ? <CheckCircle2 className="h-5 w-5" /> : <Circle className="h-5 w-5" />}
+          </button>
+        </article>
+      );
+    }
 
     return (
       <article
@@ -120,85 +276,101 @@ export const TimelinePage: React.FC = () => {
             openEvent(evt.id);
           }
         }}
-        className={`group relative cursor-pointer rounded-2xl border p-4 sm:p-5 transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-amber-600 ${
+        className={`group relative cursor-pointer overflow-hidden rounded-2xl border transition hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-amber-600 ${
           isParallel
-            ? 'border-indigo-200/90 bg-indigo-50/40 dark:border-indigo-900/60 dark:bg-indigo-950/20'
+            ? 'border-indigo-200/90 bg-indigo-50/40 dark:border-indigo-900/60 dark:bg-indigo-950/25'
             : 'border-stone-200 bg-white/90 dark:border-stone-800 dark:bg-stone-900/75'
         }`}
       >
-        {/* Top metadata row */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 font-mono text-[11px] font-bold text-white"
-              style={{ backgroundColor: eraColor }}
-            >
-              #{evt.chronologicalOrder}
+        {/* Visual Storyboard Artwork Strip */}
+        <HistoricalMedia
+          wikiTitle={media?.wikiTitle}
+          creditLabel={media?.creditLabel}
+          fallbackMotif={evt.illustrationMotif}
+          eraColor={eraColor}
+          aspectClass="h-32 sm:h-36"
+          scrim
+          hoverZoom
+        >
+          <div className="absolute inset-0 flex flex-col justify-between p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className="inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 font-mono text-[11px] font-bold text-white shadow"
+                  style={{ backgroundColor: eraColor }}
+                >
+                  #{evt.chronologicalOrder}
+                </span>
+                <span className="rounded-full bg-stone-950/75 px-2.5 py-0.5 font-mono text-[11px] font-medium text-stone-100 backdrop-blur-sm">
+                  {evt.dateLabel}
+                </span>
+                {evt.dateCertainty === 'debated' && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/95 px-2 py-0.5 text-[10px] font-bold text-stone-950 shadow">
+                    <AlertTriangle className="h-3 w-3" /> Date Debate
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                {saved && (
+                  <span className="rounded-full bg-stone-950/70 p-1 backdrop-blur-sm">
+                    <Bookmark className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleComplete(evt.id);
+                  }}
+                  aria-label={completed ? 'Mark unstudied' : 'Mark studied'}
+                  className={`rounded-full p-1 backdrop-blur-sm transition ${
+                    completed
+                      ? 'bg-emerald-500 text-stone-950 shadow'
+                      : 'bg-stone-950/60 text-stone-200 hover:bg-stone-900'
+                  }`}
+                >
+                  {completed ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              {isParallel && (
+                <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-indigo-500/90 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+                  <Layers className="h-3 w-3" />
+                  {evt.parallelTrackLabel ?? TRACK_LABELS[evt.parallelTrack]}
+                </span>
+              )}
+              <h4 className="font-serif text-xl sm:text-2xl font-bold leading-snug text-white drop-shadow group-hover:text-amber-200">
+                {evt.title}
+              </h4>
+            </div>
+          </div>
+        </HistoricalMedia>
+
+        <div className="p-4">
+          <p className="line-clamp-2 text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+            {evt.summary}
+          </p>
+
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-stone-500 dark:text-stone-400">
+            <span className="font-mono font-medium text-amber-800 dark:text-amber-400">
+              {evt.scriptureRefs[0]}
+              {evt.scriptureRefs.length > 1 ? ` +${evt.scriptureRefs.length - 1}` : ''}
             </span>
-            <span className="font-mono text-xs font-medium text-stone-600 dark:text-stone-400">
-              {evt.dateLabel}
-            </span>
-            {isParallel && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200">
-                <Layers className="h-3 w-3" />
-                {evt.parallelTrackLabel ?? TRACK_LABELS[evt.parallelTrack]}
+            {primaryLocation && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3 w-3" /> {primaryLocation.ancientName}
               </span>
             )}
-            {evt.dateCertainty === 'debated' && (
-              <span
-                className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-300"
-                title="Click to read scholarly date debate"
-              >
-                <AlertTriangle className="h-3 w-3" /> Date Debate
+            {evt.researchNotes.length > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <Landmark className="h-3 w-3" /> {evt.researchNotes.length} Research Note
+                {evt.researchNotes.length > 1 ? 's' : ''}
               </span>
             )}
           </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {saved && <Bookmark className="h-4 w-4 fill-amber-500 text-amber-600" />}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleComplete(evt.id);
-              }}
-              aria-label={completed ? 'Mark unstudied' : 'Mark studied'}
-              className={`rounded-full p-1 transition ${
-                completed
-                  ? 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950'
-                  : 'text-stone-300 hover:bg-stone-100 hover:text-stone-600 dark:text-stone-600 dark:hover:bg-stone-800 dark:hover:text-stone-300'
-              }`}
-            >
-              {completed ? <CheckCircle2 className="h-5 w-5" /> : <Circle className="h-5 w-5" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Title + summary */}
-        <h4 className="mt-2 font-serif text-xl sm:text-2xl font-bold text-stone-900 group-hover:text-amber-800 dark:text-parchment-50 dark:group-hover:text-amber-400">
-          {evt.title}
-        </h4>
-        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-stone-700 dark:text-stone-300">
-          {evt.summary}
-        </p>
-
-        {/* Bottom reference + location + research badges */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-stone-500 dark:text-stone-400">
-          <span className="font-mono font-medium text-amber-800 dark:text-amber-400">
-            {evt.scriptureRefs[0]}
-            {evt.scriptureRefs.length > 1 ? ` +${evt.scriptureRefs.length - 1}` : ''}
-          </span>
-          {primaryLocation && (
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="h-3 w-3" /> {primaryLocation.ancientName}
-            </span>
-          )}
-          {evt.researchNotes.length > 0 && (
-            <span className="inline-flex items-center gap-1">
-              <Landmark className="h-3 w-3" /> {evt.researchNotes.length} Research Note
-              {evt.researchNotes.length > 1 ? 's' : ''}
-            </span>
-          )}
         </div>
       </article>
     );
@@ -206,22 +378,49 @@ export const TimelinePage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
-      {/* Page header */}
+      {/* Page header + View Mode Toggle */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="text-xs font-mono uppercase tracking-[0.18em] text-amber-800 dark:text-amber-400">
-            Interactive Chronology
+            Interactive Chronology & World Sync
           </span>
           <h1 className="mt-1 font-serif text-4xl font-bold text-stone-900 dark:text-parchment-50">
             Strict Chronological Timeline
           </h1>
           <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
-            Main historical narrative on the left; overlapping books (Job, Psalms, Prophets, 4
-            Gospels, Epistles inside Acts) highlighted as parallel tracks.
+            Visual storyboards with parallel track lanes (Job, Psalms, Prophets, 4 Gospels,
+            Epistles) anchored alongside world history landmarks.
           </p>
         </div>
-        <div className="font-mono text-xs text-stone-500 dark:text-stone-400">
-          Showing <strong>{filteredEvents.length}</strong> of {EVENTS.length} anchored events
+
+        <div className="flex items-center gap-3">
+          <div className="inline-flex rounded-xl border border-stone-200 bg-white p-1 dark:border-stone-700 dark:bg-stone-900">
+            <button
+              type="button"
+              onClick={() => setViewMode('storyboard')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                viewMode === 'storyboard'
+                  ? 'bg-stone-900 text-parchment-50 dark:bg-amber-600 dark:text-stone-950'
+                  : 'text-stone-600 dark:text-stone-400'
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" /> Storyboard
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('compact')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                viewMode === 'compact'
+                  ? 'bg-stone-900 text-parchment-50 dark:bg-amber-600 dark:text-stone-950'
+                  : 'text-stone-600 dark:text-stone-400'
+              }`}
+            >
+              <List className="h-3.5 w-3.5" /> Compact Spine
+            </button>
+          </div>
+          <span className="hidden sm:inline font-mono text-xs text-stone-500 dark:text-stone-400">
+            <strong>{filteredEvents.length}</strong>/{EVENTS.length}
+          </span>
         </div>
       </div>
 
@@ -276,7 +475,7 @@ export const TimelinePage: React.FC = () => {
                   <span className="font-mono text-[10px] opacity-80">E{era.order}</span>
                   <span className="text-xs font-semibold">{era.shortName}</span>
                 </div>
-                <div className="mt-0.5 text-[10px] font-mono opacity-75">
+                <div className="mt-0.5 font-mono text-[10px] opacity-75">
                   {prog.completed}/{prog.total} done
                 </div>
               </button>
@@ -288,7 +487,6 @@ export const TimelinePage: React.FC = () => {
       {/* Filter Controls */}
       <div className="rounded-2xl border border-stone-200 bg-white/80 p-4 dark:border-stone-800 dark:bg-stone-900/60">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          {/* Search */}
           <div className="relative lg:col-span-2">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-stone-400" />
             <input
@@ -300,7 +498,6 @@ export const TimelinePage: React.FC = () => {
             />
           </div>
 
-          {/* Testament */}
           <select
             value={testament}
             onChange={(e) => setTestament(e.target.value as 'all' | TestamentScope)}
@@ -313,7 +510,6 @@ export const TimelinePage: React.FC = () => {
             <option value="NT">New Testament</option>
           </select>
 
-          {/* Character */}
           <select
             value={characterFilter}
             onChange={(e) => setCharacterFilter(e.target.value)}
@@ -328,7 +524,6 @@ export const TimelinePage: React.FC = () => {
             ))}
           </select>
 
-          {/* Book */}
           <select
             value={bookFilter}
             onChange={(e) => setBookFilter(e.target.value)}
@@ -343,7 +538,6 @@ export const TimelinePage: React.FC = () => {
             ))}
           </select>
 
-          {/* Parallel Track */}
           <select
             value={trackFilter}
             onChange={(e) => setTrackFilter(e.target.value as 'all' | ParallelTrack)}
@@ -373,7 +567,8 @@ export const TimelinePage: React.FC = () => {
               <Bookmark className="h-3.5 w-3.5" /> Saved Only
             </button>
             <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-stone-500 dark:text-stone-400">
-              <Filter className="h-3 w-3" /> Click any event to read live Scripture, maps & archaeology
+              <Filter className="h-3 w-3" /> Tap World History badges to anchor dates to secular
+              civilizations
             </span>
           </div>
 
@@ -405,7 +600,7 @@ export const TimelinePage: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-10">
-          {groupedByEra.map(({ era, events }) => {
+          {groupedByEra.map(({ era, events, worldAnchors }) => {
             const hasParallelEvents = events.some((e) => e.parallelTrack !== 'main');
             const hasMainEvents = events.some((e) => e.parallelTrack === 'main');
             const useDualLane = hasParallelEvents && hasMainEvents;
@@ -433,20 +628,16 @@ export const TimelinePage: React.FC = () => {
                       {era.dateRangeLabel}
                     </span>
                   </div>
-
                   <p className="mt-2 text-sm text-stone-700 dark:text-stone-300">{era.summary}</p>
-                  <div className="mt-2.5 flex items-start gap-1.5 text-xs text-stone-600 dark:text-stone-400">
-                    <Globe2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
-                    <span>
-                      <strong>World History Parallel:</strong> {era.worldHistoryContext}
-                    </span>
-                  </div>
                 </div>
+
+                {/* Interactive World History Sync Strip */}
+                {renderWorldHistoryStrip(worldAnchors, era.color)}
 
                 {/* Parallel-Aware Timeline Spine */}
                 {useDualLane ? (
                   <div className="grid gap-4 lg:grid-cols-12">
-                    <div className="lg:col-span-7 space-y-3">
+                    <div className="min-w-0 lg:col-span-7 space-y-3">
                       <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                         Main Historical Spine
                       </div>
@@ -457,7 +648,7 @@ export const TimelinePage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="lg:col-span-5 space-y-3">
+                    <div className="min-w-0 lg:col-span-5 space-y-3">
                       <div className="flex items-center gap-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
                         <Layers className="h-3.5 w-3.5" /> Overlapping Parallel Track
                       </div>
@@ -469,7 +660,13 @@ export const TimelinePage: React.FC = () => {
                     </div>
                   </div>
                 ) : (
-                  <div className="relative space-y-3 border-l-2 border-stone-300 pl-4 sm:pl-6 dark:border-stone-700">
+                  <div
+                    className={
+                      viewMode === 'storyboard'
+                        ? 'grid gap-4 md:grid-cols-2'
+                        : 'relative space-y-2.5 border-l-2 border-stone-300 pl-4 sm:pl-6 dark:border-stone-700'
+                    }
+                  >
                     {events.map((evt) => renderEventCard(evt, era.color))}
                   </div>
                 )}

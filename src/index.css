@@ -69,3 +69,43 @@
   background: transparent;
   border: none;
 }
+
+/* Pulsing active journey beacon on Atlas */
+@keyframes beacon-ring {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.9;
+  }
+  75%, 100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.atlas-beacon-wrap {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.atlas-beacon-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  animation: beacon-ring 1.8s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-beacon-ring {
+    animation: none;
+  }
+}
+
+/* Bookshelf vertical spine typography */
+.book-spine-text {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}

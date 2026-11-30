@@ -1,11 +1,39 @@
 export type ThemeMode = 'light' | 'dark';
 
+export type CompanionLanguage = 'off' | 'zh' | 'ms';
+
+export interface WordBankItem {
+  termId: string;
+  savedAt: number;
+  mastered: boolean;
+  savedFromRef?: string;
+}
+
+export interface ChallengeStats {
+  showdownBestStreak: number;
+  showdownTotalCorrect: number;
+  showdownTotalPlayed: number;
+  timelinePerfectRounds: number;
+  timelineTotalPlayed: number;
+}
+
+export const DEFAULT_CHALLENGE_STATS: ChallengeStats = {
+  showdownBestStreak: 0,
+  showdownTotalCorrect: 0,
+  showdownTotalPlayed: 0,
+  timelinePerfectRounds: 0,
+  timelineTotalPlayed: 0,
+};
+
 export interface StudyState {
   completedEventIds: string[];
   bookmarkedEventIds: string[];
   notes: Record<string, string>;
   lastViewedEventId: string | null;
   theme: ThemeMode;
+  companionLanguage: CompanionLanguage;
+  wordBank: Record<string, WordBankItem>;
+  challengeStats: ChallengeStats;
 }
 
 export const DEFAULT_STUDY_STATE: StudyState = {
@@ -14,6 +42,9 @@ export const DEFAULT_STUDY_STATE: StudyState = {
   notes: {},
   lastViewedEventId: null,
   theme: 'light',
+  companionLanguage: 'off',
+  wordBank: {},
+  challengeStats: { ...DEFAULT_CHALLENGE_STATS },
 };
 
 /**
@@ -39,9 +70,15 @@ export class LocalStorageStudyAdapter implements IStudyStorage {
         return {
           ...DEFAULT_STUDY_STATE,
           theme: prefersDark ? 'dark' : 'light',
+          challengeStats: { ...DEFAULT_CHALLENGE_STATS },
         };
       }
       const parsed = JSON.parse(raw) as Partial<StudyState>;
+      const lang: CompanionLanguage =
+        parsed.companionLanguage === 'zh' || parsed.companionLanguage === 'ms'
+          ? parsed.companionLanguage
+          : 'off';
+
       return {
         completedEventIds: Array.isArray(parsed.completedEventIds)
           ? parsed.completedEventIds
@@ -55,9 +92,20 @@ export class LocalStorageStudyAdapter implements IStudyStorage {
             ? parsed.lastViewedEventId
             : null,
         theme: parsed.theme === 'dark' ? 'dark' : 'light',
+        companionLanguage: lang,
+        wordBank:
+          parsed.wordBank && typeof parsed.wordBank === 'object'
+            ? parsed.wordBank
+            : {},
+        challengeStats: {
+          ...DEFAULT_CHALLENGE_STATS,
+          ...(parsed.challengeStats && typeof parsed.challengeStats === 'object'
+            ? parsed.challengeStats
+            : {}),
+        },
       };
     } catch {
-      return { ...DEFAULT_STUDY_STATE };
+      return { ...DEFAULT_STUDY_STATE, challengeStats: { ...DEFAULT_CHALLENGE_STATS } };
     }
   }
 

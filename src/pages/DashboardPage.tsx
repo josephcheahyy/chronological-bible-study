@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
@@ -18,6 +18,7 @@ import {
   BOOKS,
   CHARACTERS,
   ERAS,
+  ERA_MEDIA,
   EVENTS,
   EVENT_MAP,
   LOCATIONS,
@@ -25,9 +26,12 @@ import {
   getEventsForEra,
 } from '../data';
 import { useStudy } from '../context/StudyContext';
+import { HistoricalMedia } from '../components/HistoricalMedia';
+import { QuickChallengeTeaser } from '../components/QuickChallengeTeaser';
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const {
     state,
     openEvent,
@@ -39,6 +43,14 @@ export const DashboardPage: React.FC = () => {
   } = useStudy();
 
   const [confirmReset, setConfirmReset] = useState(false);
+
+  // Support deep-linking via /?q=Exodus+14:21 straight into Verse Study Companion
+  useEffect(() => {
+    const q = searchParams.get('q') ?? searchParams.get('ref');
+    if (q) {
+      navigate(`/study?ref=${encodeURIComponent(q)}`, { replace: true });
+    }
+  }, [searchParams, navigate]);
 
   const recommendedEvent = EVENT_MAP.get(nextRecommendedEventId) ?? EVENTS[0];
   const recommendedEra = ERAS.find((e) => e.id === recommendedEvent.eraId);
@@ -65,55 +77,65 @@ export const DashboardPage: React.FC = () => {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-10">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-8">
       {/* Hero + Continue Studying Card */}
       <section className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7 flex flex-col justify-between rounded-2xl border border-stone-200 bg-gradient-to-br from-parchment-100 via-parchment-50 to-amber-50/40 p-6 sm:p-8 shadow-sm dark:border-stone-800 dark:from-stone-900 dark:via-stone-925 dark:to-stone-900">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-700/20 bg-amber-100/70 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/60 dark:text-amber-300">
-              <Sparkles className="h-3.5 w-3.5" /> 0 to Hero · Strict Chronological Order
+        <div className="lg:col-span-7 relative overflow-hidden rounded-2xl border border-stone-200 bg-stone-950 shadow-md dark:border-stone-800">
+          <HistoricalMedia
+            wikiTitle="The_Creation_of_Adam"
+            fallbackMotif="creation"
+            eraColor="#B47B38"
+            aspectClass="h-full min-h-[300px]"
+            scrim
+          >
+            <div className="relative z-10 flex h-full flex-col justify-between p-6 sm:p-8 bg-gradient-to-r from-stone-950/90 via-stone-950/75 to-stone-950/45">
+              <div>
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/20 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-200 backdrop-blur-sm">
+                  <Sparkles className="h-3.5 w-3.5" /> 0 to Hero · Interactive Historical Atlas
+                </div>
+                <h1 className="mt-4 font-serif text-4xl sm:text-5xl font-bold leading-[1.06] tracking-tight text-white drop-shadow">
+                  Understand the entire Bible as one unbroken story.
+                </h1>
+                <p className="mt-3.5 max-w-xl text-sm sm:text-base leading-relaxed text-stone-200">
+                  Walk from Creation to Revelation in strict chronological order—paired with real
+                  museum artifacts, playable geographic journeys, character lifespan charts, and an
+                  animated reshuffling 66-book library.
+                </p>
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => openEvent(recommendedEvent.id)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-stone-950 shadow-lg transition hover:bg-amber-400"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  {overallProgress.completed === 0
+                    ? 'Start Here: #1 Creation'
+                    : `Continue: #${recommendedEvent.chronologicalOrder} ${recommendedEvent.title}`}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('/study')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-stone-900/75 px-4 py-3 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-stone-800/90"
+                >
+                  Verse Study & Easy-Read <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-            <h1 className="mt-4 font-serif text-4xl sm:text-5xl font-bold leading-[1.08] tracking-tight text-stone-900 dark:text-parchment-50">
-              Understand the entire Bible as one unbroken story.
-            </h1>
-            <p className="mt-4 max-w-2xl text-sm sm:text-base leading-relaxed text-stone-700 dark:text-stone-300">
-              Walk from Creation to Revelation in historical sequence—seeing when characters first
-              appear, where books actually fit in history, where events happened on a real map, and
-              what archaeology reveals alongside Scripture.
-            </p>
-          </div>
-
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => openEvent(recommendedEvent.id)}
-              className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-5 py-3 text-sm font-semibold text-parchment-50 shadow-sm transition hover:bg-stone-800 dark:bg-amber-600 dark:text-stone-950 dark:hover:bg-amber-500"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              {overallProgress.completed === 0
-                ? 'Start Here: #1 Creation'
-                : `Continue: #${recommendedEvent.chronologicalOrder} ${recommendedEvent.title}`}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate('/timeline')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white/80 px-4 py-3 text-sm font-semibold text-stone-800 transition hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700"
-            >
-              Open Full Timeline <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
+          </HistoricalMedia>
         </div>
 
         {/* Right column: Progress Tracker + Why Not Chronological Explainer */}
         <div className="lg:col-span-5 flex flex-col gap-4">
-          <div className="rounded-2xl border border-stone-200 bg-white/80 p-5 shadow-sm dark:border-stone-800 dark:bg-stone-900/70">
+          <div className="rounded-2xl border border-stone-200 bg-white/85 p-5 shadow-sm dark:border-stone-800 dark:bg-stone-900/75">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                 Your Chronological Journey
               </span>
-              {overallProgress.completed > 0 && (
-                confirmReset ? (
+              {overallProgress.completed > 0 &&
+                (confirmReset ? (
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -141,8 +163,7 @@ export const DashboardPage: React.FC = () => {
                   >
                     <RotateCcw className="h-3 w-3" /> Reset
                   </button>
-                )
-              )}
+                ))}
             </div>
 
             <div className="mt-3 flex items-baseline justify-between">
@@ -162,7 +183,7 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             <div className="mt-4 rounded-xl bg-parchment-100/80 p-3 text-xs dark:bg-stone-950/70">
-              <div className="text-[10px] font-mono uppercase tracking-wider text-stone-500 dark:text-stone-400">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-stone-500 dark:text-stone-400">
                 Up Next · Era {recommendedEra?.order} ({recommendedEra?.shortName})
               </div>
               <button
@@ -180,11 +201,9 @@ export const DashboardPage: React.FC = () => {
 
           {/* Quick Explainer Widget */}
           <div className="flex-1 rounded-2xl border border-amber-300/60 bg-amber-50/70 p-5 dark:border-amber-800/50 dark:bg-amber-950/25">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
-                <HelpCircle className="h-4 w-4" />
-                Why isn’t the Bible in chronological order?
-              </div>
+            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
+              <HelpCircle className="h-4 w-4" />
+              Why isn’t the Bible in chronological order?
             </div>
             <p className="mt-2 text-xs leading-relaxed text-amber-950/90 dark:text-amber-100/90">
               Standard Bibles group all 66 books by <strong>genre & length</strong> (Law, History,
@@ -202,14 +221,17 @@ export const DashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/books')}
-                className="rounded-lg border border-amber-800/30 bg-white/70 px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-white dark:border-amber-700/50 dark:bg-stone-900/60 dark:text-amber-200"
+                className="rounded-lg border border-amber-800/30 bg-white/80 px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-white dark:border-amber-700/50 dark:bg-stone-900/80 dark:text-amber-200"
               >
-                Compare 66 Books →
+                Watch Bookshelf Reshuffle →
               </button>
             </div>
           </div>
         </div>
       </section>
+
+      {/* Instant 3-Second Interactive Chrono Challenge Teaser */}
+      <QuickChallengeTeaser />
 
       {/* Interactive Study Pillars Strip */}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -217,28 +239,28 @@ export const DashboardPage: React.FC = () => {
           {
             label: 'Chronological Events',
             value: `${EVENTS.length}`,
-            sub: 'Across 14 Eras + Parallel Tracks',
+            sub: 'Storyboard + World History Sync',
             icon: Clock,
             to: '/timeline',
           },
           {
             label: 'First-Appearance Index',
             value: `${CHARACTERS.length}`,
-            sub: '#1 Adam → #46 James + Overlaps',
+            sub: 'Lifespan Gantt + Family Tree',
             icon: Users,
             to: '/characters',
           },
           {
-            label: 'Biblical Atlas Pins',
+            label: 'Playable Biblical Atlas',
             value: `${LOCATIONS.length}`,
-            sub: '5 Mapped Routes & Real Coords',
+            sub: '5 Cinematic Animated Routes',
             icon: MapIcon,
             to: '/map',
           },
           {
-            label: 'Canonical vs. Chron.',
+            label: 'Reshuffling Library',
             value: `${BOOKS.length}`,
-            sub: 'Every OT & NT Book Slotted',
+            sub: 'Live Morphing 66-Book Shelf',
             icon: BookOpen,
             to: '/books',
           },
@@ -247,7 +269,7 @@ export const DashboardPage: React.FC = () => {
             key={label}
             type="button"
             onClick={() => navigate(to)}
-            className="group rounded-xl border border-stone-200 bg-white/80 p-4 text-left transition hover:-translate-y-0.5 hover:border-amber-600/60 hover:shadow-md dark:border-stone-800 dark:bg-stone-900/60 dark:hover:border-amber-500/60"
+            className="group rounded-xl border border-stone-200 bg-white/85 p-4 text-left transition hover:-translate-y-0.5 hover:border-amber-600/60 hover:shadow-md dark:border-stone-800 dark:bg-stone-900/65 dark:hover:border-amber-500/60"
           >
             <div className="flex items-center justify-between">
               <span className="font-serif text-3xl font-bold text-stone-900 dark:text-parchment-50">
@@ -263,9 +285,9 @@ export const DashboardPage: React.FC = () => {
         ))}
       </section>
 
-      {/* Bookmarked Events Strip (appears when user bookmarks events) */}
+      {/* Bookmarked Events Strip */}
       {bookmarkedEvents.length > 0 && (
-        <section className="rounded-2xl border border-stone-200 bg-white/70 p-5 dark:border-stone-800 dark:bg-stone-900/50">
+        <section className="rounded-2xl border border-stone-200 bg-white/75 p-5 dark:border-stone-800 dark:bg-stone-900/55">
           <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
             <Bookmark className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
             Your Saved Study Bookmarks ({bookmarkedEvents.length})
@@ -288,15 +310,15 @@ export const DashboardPage: React.FC = () => {
         </section>
       )}
 
-      {/* 14-Era Visual Roadmap */}
+      {/* 14-Era Visual Exhibit Roadmap */}
       <section className="space-y-8">
         <div>
           <h2 className="font-serif text-3xl font-bold text-stone-900 dark:text-parchment-50">
             The 14-Era Chronological Roadmap
           </h2>
           <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
-            Follow Scripture in historical order—including the 400 Silent Years bridge between
-            Malachi and Matthew.
+            Every era paired with real museum artifacts, historical photography, and parallel world
+            history—including the 400 Silent Years bridge.
           </p>
         </div>
 
@@ -309,84 +331,98 @@ export const DashboardPage: React.FC = () => {
               <p className="text-xs text-stone-500 dark:text-stone-400">{section.subtitle}</p>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-5 md:grid-cols-2">
               {section.eras.map((era) => {
                 const progress = getEraProgress(era.id);
                 const eraEvents = getEventsForEra(era.id);
                 const eraBooks = getBooksForEra(era.id);
+                const eraMedia = ERA_MEDIA[era.id];
                 const isDone = progress.total > 0 && progress.completed === progress.total;
 
                 return (
                   <article
                     key={era.id}
-                    className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-stone-200 bg-white/85 p-5 shadow-sm transition hover:border-stone-300 hover:shadow-md dark:border-stone-800 dark:bg-stone-900/70 dark:hover:border-stone-700"
+                    className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-stone-200 bg-white/90 shadow-sm transition hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-lg dark:border-stone-800 dark:bg-stone-900/75 dark:hover:border-stone-700"
                   >
-                    {/* Top colored museum stripe */}
-                    <div
-                      className="absolute left-0 top-0 h-1.5 w-full"
-                      style={{ backgroundColor: era.color }}
-                    />
-
                     <div>
-                      <div className="mt-1 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="inline-flex h-6 items-center rounded-md px-2 font-mono text-[11px] font-bold text-white"
-                            style={{ backgroundColor: era.color }}
-                          >
-                            ERA {String(era.order).padStart(2, '0')}
-                          </span>
-                          <span className="font-mono text-xs text-stone-500 dark:text-stone-400">
-                            {era.dateRangeLabel}
-                          </span>
+                      {/* Visual Hero Banner with real historical photography/art + scrim */}
+                      <HistoricalMedia
+                        wikiTitle={eraMedia?.wikiTitle}
+                        creditLabel={eraMedia?.creditLabel}
+                        fallbackMotif={eraMedia?.fallbackMotif ?? 'creation'}
+                        eraColor={era.color}
+                        eraLabel={`ERA ${String(era.order).padStart(2, '0')}`}
+                        dateLabel={era.dateRangeLabel}
+                        aspectClass="h-40 sm:h-44"
+                        scrim
+                        hoverZoom
+                      >
+                        <div className="absolute inset-0 flex flex-col justify-between p-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className="inline-flex h-6 items-center rounded-md px-2 font-mono text-[11px] font-bold text-white shadow"
+                              style={{ backgroundColor: era.color }}
+                            >
+                              ERA {String(era.order).padStart(2, '0')}
+                            </span>
+                            {isDone ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-0.5 text-[11px] font-bold text-stone-950 shadow">
+                                <CheckCircle2 className="h-3 w-3" /> Complete
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-stone-950/75 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-stone-100 backdrop-blur-sm">
+                                {progress.completed}/{progress.total} studied
+                              </span>
+                            )}
+                          </div>
+
+                          <div>
+                            <div className="font-mono text-[11px] font-medium text-amber-200/95 drop-shadow">
+                              {era.dateRangeLabel}
+                            </div>
+                            <h4 className="font-serif text-2xl sm:text-[26px] font-bold leading-tight text-white drop-shadow">
+                              {era.name}
+                            </h4>
+                          </div>
                         </div>
-                        {isDone ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                            <CheckCircle2 className="h-3 w-3" /> Complete
-                          </span>
-                        ) : (
-                          <span className="font-mono text-xs font-semibold text-stone-500 dark:text-stone-400">
-                            {progress.completed}/{progress.total}
-                          </span>
+                      </HistoricalMedia>
+
+                      <div className="p-5 pb-3">
+                        <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+                          {era.summary}
+                        </p>
+
+                        {/* World History Parallel Context */}
+                        <div className="mt-3 rounded-xl bg-parchment-100/85 px-3.5 py-2.5 text-xs text-stone-700 dark:bg-stone-950/70 dark:text-stone-300">
+                          <div className="mb-0.5 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                            <Globe2 className="h-3 w-3 text-amber-700 dark:text-amber-400" /> Meanwhile
+                            in World History
+                          </div>
+                          {era.worldHistoryContext}
+                        </div>
+
+                        {/* Books in this Era */}
+                        {eraBooks.length > 0 && (
+                          <div className="mt-3 flex flex-wrap gap-1">
+                            {eraBooks.slice(0, 7).map((b) => (
+                              <span
+                                key={b.id}
+                                className="rounded border border-stone-200 bg-parchment-50 px-2 py-0.5 text-[11px] font-medium text-stone-600 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-300"
+                              >
+                                {b.name}
+                              </span>
+                            ))}
+                            {eraBooks.length > 7 && (
+                              <span className="rounded px-1.5 py-0.5 text-[11px] text-stone-400">
+                                +{eraBooks.length - 7} more
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
-
-                      <h4 className="mt-2.5 font-serif text-2xl font-bold text-stone-900 dark:text-parchment-50">
-                        {era.name}
-                      </h4>
-                      <p className="mt-1.5 text-sm leading-relaxed text-stone-700 dark:text-stone-300">
-                        {era.summary}
-                      </p>
-
-                      {/* World History Parallel Context */}
-                      <div className="mt-3 rounded-xl bg-parchment-100/80 px-3.5 py-2.5 text-xs text-stone-700 dark:bg-stone-950/70 dark:text-stone-300">
-                        <div className="mb-0.5 flex items-center gap-1 font-semibold uppercase tracking-wider text-[10px] text-stone-500 dark:text-stone-400">
-                          <Globe2 className="h-3 w-3" /> Meanwhile in World History
-                        </div>
-                        {era.worldHistoryContext}
-                      </div>
-
-                      {/* Books in this Era */}
-                      {eraBooks.length > 0 && (
-                        <div className="mt-3 flex flex-wrap gap-1">
-                          {eraBooks.slice(0, 7).map((b) => (
-                            <span
-                              key={b.id}
-                              className="rounded border border-stone-200 bg-parchment-50 px-2 py-0.5 text-[11px] font-medium text-stone-600 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-300"
-                            >
-                              {b.name}
-                            </span>
-                          ))}
-                          {eraBooks.length > 7 && (
-                            <span className="rounded px-1.5 py-0.5 text-[11px] text-stone-400">
-                              +{eraBooks.length - 7} more
-                            </span>
-                          )}
-                        </div>
-                      )}
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-stone-200/70 dark:border-stone-800">
+                    <div className="px-5 pb-5 pt-3 border-t border-stone-200/70 dark:border-stone-800">
                       <div className="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-stone-800">
                         <div
                           className="h-full rounded-full transition-all duration-300"
@@ -404,7 +440,8 @@ export const DashboardPage: React.FC = () => {
                             onClick={() => openEvent(eraEvents[0].id)}
                             className="inline-flex items-center gap-1 text-xs font-semibold text-stone-900 hover:text-amber-800 dark:text-stone-100 dark:hover:text-amber-400"
                           >
-                            Start Era (#{eraEvents[0].chronologicalOrder}) <ArrowRight className="h-3.5 w-3.5" />
+                            Start Era (#{eraEvents[0].chronologicalOrder}){' '}
+                            <ArrowRight className="h-3.5 w-3.5" />
                           </button>
                         )}
                         <button
