@@ -16,7 +16,7 @@ export const App: React.FC = () => {
   return (
     <MotionConfig reducedMotion="user">
       <StudyProvider>
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <Routes>
             <Route element={<Layout />}>
               <Route path="/" element={<DashboardPage />} />
