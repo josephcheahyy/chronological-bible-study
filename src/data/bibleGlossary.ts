@@ -18,13 +18,11 @@ export interface GlossaryEntry {
   everydayExample: string;
   zhTerm?: string;
   zhMeaning?: string;
-  msTerm?: string;
-  msMeaning?: string;
 }
 
 /**
- * 108+ high-frequency hard biblical words, archaic English terms, and ancient idioms
- * written at clear CEFR A2/B1 everyday English with offline 简体中文 & Bahasa Melayu support.
+ * 118+ high-frequency hard biblical words, archaic English terms, and ancient idioms
+ * written at clear CEFR A2/B1 everyday English with offline 简体中文 companion support.
  */
 const RAW_BIBLE_GLOSSARY: GlossaryEntry[] = [
   // ===================== THEOLOGICAL TERMS =====================

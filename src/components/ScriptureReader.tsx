@@ -1,17 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   RefreshCw,
   WifiOff,
-  CheckCircle2,
-  Columns2,
-  Sparkles,
   Volume2,
   Square,
-  X,
-  Languages,
-  Lightbulb,
-  BookmarkPlus,
   BookmarkCheck,
   Globe,
 } from 'lucide-react';
@@ -21,9 +14,7 @@ import {
   type GlossaryEntry,
 } from '../data';
 import { useStudy } from '../context/StudyContext';
-import type { CompanionLanguage } from '../services/storage';
 import {
-  COMPANION_LANG_META,
   TRANSLATION_META,
   fetchCompanionPassage,
   fetchScripturePassage,
@@ -32,6 +23,13 @@ import {
   type ScriptureVerse,
   type TranslationCode,
 } from '../services/scriptureApi';
+import {
+  useSpeechReader,
+  type SpeechQueueItem,
+  type SpeechVoiceLang,
+} from '../hooks/useSpeechReader';
+import { ReaderSettingsPopover } from './reader/ReaderSettingsPopover';
+import { GlossaryPopover } from './reader/GlossaryPopover';
 
 interface ScriptureReaderProps {
   refs: string[];
@@ -43,35 +41,52 @@ interface ScriptureReaderProps {
   onPassageLoaded?: (text: string, ref: string) => void;
 }
 
-const TRANSLATIONS: TranslationCode[] = ['bbe', 'web', 'kjv'];
-const SPEECH_SPEEDS = [0.75, 0.9, 1.0] as const;
 const FONT_SCALES = [
-  { label: 'Compact', cls: 'text-[14.5px] leading-relaxed', companionCls: 'text-[13.5px] leading-relaxed' },
-  { label: 'Standard', cls: 'text-[16.5px] leading-relaxed', companionCls: 'text-[15px] leading-relaxed' },
-  { label: 'Large', cls: 'text-[19px] leading-loose', companionCls: 'text-[17px] leading-relaxed' },
+  {
+    label: 'Compact',
+    cls: 'text-[14.5px] leading-relaxed',
+    companionCls: 'text-[13.5px] leading-relaxed',
+  },
+  {
+    label: 'Standard',
+    cls: 'text-[16.5px] leading-relaxed',
+    companionCls: 'text-[15px] leading-relaxed',
+  },
+  {
+    label: 'Large',
+    cls: 'text-[19px] leading-loose',
+    companionCls: 'text-[17px] leading-relaxed',
+  },
 ] as const;
 
 export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   refs,
   fallbackExcerpt,
   expanded = false,
-  defaultTranslation = 'web',
   defaultSideBySide = false,
   onPassageLoaded,
 }) => {
   const {
     state,
     setCompanionLanguage,
+    setPreferredTranslation,
+    setFontScaleIdx,
+    setSpeechRate,
+    setWordHelperOn,
     toggleWordBankTerm,
     isWordSaved,
   } = useStudy();
+
   const companionLang = state.companionLanguage;
+  const translation = state.preferredTranslation;
+  const fontScaleIdx = state.fontScaleIdx;
+  const speechRate = state.speechRate;
+  const wordHelperOn = state.wordHelperOn;
 
   const [selectedRef, setSelectedRef] = useState(refs[0] ?? '');
-  const [translation, setTranslation] = useState<TranslationCode>(defaultTranslation);
   const [sideBySide, setSideBySide] = useState<boolean>(defaultSideBySide);
-  const [wordHelperOn, setWordHelperOn] = useState<boolean>(true);
-  const [fontScaleIdx, setFontScaleIdx] = useState<number>(1);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [voiceLang, setVoiceLang] = useState<SpeechVoiceLang>('en-US');
   const [activeTerm, setActiveTerm] = useState<GlossaryEntry | null>(null);
 
   const [passage, setPassage] = useState<ScripturePassage | null>(null);
@@ -83,45 +98,54 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   const [loading, setLoading] = useState(false);
   const [retryCounter, setRetryCounter] = useState(0);
 
-  // Audio reader state (Web Speech API)
-  const speechSupported =
-    typeof window !== 'undefined' && 'speechSynthesis' in window;
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const [speechRate, setSpeechRate] = useState<(typeof SPEECH_SPEEDS)[number]>(0.9);
+  const settingsWrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setSelectedRef(refs[0] ?? '');
     setActiveTerm(null);
   }, [refs.join('|')]);
 
-  const stopSpeech = () => {
-    if (speechSupported) {
-      window.speechSynthesis.cancel();
-    }
-    setIsSpeaking(false);
-  };
-
+  // Reset voice language to English if user disables Chinese companion mode
   useEffect(() => {
-    return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
+    if (companionLang === 'off' && voiceLang === 'zh-CN') {
+      setVoiceLang('en-US');
+    }
+  }, [companionLang, voiceLang]);
+
+  // Close Aa settings popover on click outside or Escape
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (settingsWrapRef.current && !settingsWrapRef.current.contains(e.target as Node)) {
+        setSettingsOpen(false);
       }
     };
-  }, []);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setSettingsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [settingsOpen]);
 
   useEffect(() => {
     if (!selectedRef) return;
     let cancelled = false;
-    stopSpeech();
     setLoading(true);
     setActiveTerm(null);
 
-    const isBilingualActive = companionLang !== 'off';
+    const isBilingualActive = companionLang === 'zh';
 
     if (isBilingualActive) {
       Promise.all([
         fetchScripturePassage(selectedRef, fallbackExcerpt, translation),
-        fetchCompanionPassage(selectedRef, companionLang),
+        fetchCompanionPassage(selectedRef, 'zh'),
       ]).then(([enRes, compRes]) => {
         if (cancelled) return;
         setPassage(enRes);
@@ -156,6 +180,38 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedRef, fallbackExcerpt, translation, sideBySide, companionLang, retryCounter]);
 
+  // Build verse-by-verse speech queue
+  const speechItems = useMemo<SpeechQueueItem[]>(() => {
+    const useChineseVoice = companionLang === 'zh' && voiceLang === 'zh-CN';
+    const sourcePassage = useChineseVoice
+      ? companionPassage
+      : sideBySide && pairPassages
+      ? pairPassages.bbe
+      : passage;
+
+    if (!sourcePassage) return [];
+    if (sourcePassage.verses.length > 0) {
+      return sourcePassage.verses.map((v) => ({
+        verse: v.verse,
+        text: v.text.trim(),
+      }));
+    }
+    if (sourcePassage.text.trim()) {
+      return [{ verse: 1, text: sourcePassage.text.trim() }];
+    }
+    return [];
+  }, [companionLang, voiceLang, companionPassage, sideBySide, pairPassages, passage]);
+
+  const effectiveVoiceLang: SpeechVoiceLang =
+    companionLang === 'zh' && voiceLang === 'zh-CN' ? 'zh-CN' : 'en-US';
+
+  const { speechSupported, isSpeaking, activeVerseNumber, toggleSpeak } = useSpeechReader({
+    items: speechItems,
+    rate: speechRate,
+    lang: effectiveVoiceLang,
+    resetKey: `${selectedRef}|${translation}|${sideBySide}|${companionLang}`,
+  });
+
   const combinedTextForGlossary = useMemo(() => {
     if (sideBySide && pairPassages) {
       return `${pairPassages.web.text} ${pairPassages.bbe.text}`;
@@ -168,32 +224,10 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
     [combinedTextForGlossary, wordHelperOn],
   );
 
-  const handleToggleSpeech = () => {
-    if (!speechSupported) return;
-    if (isSpeaking) {
-      stopSpeech();
-      return;
-    }
-    const textToRead =
-      sideBySide && pairPassages
-        ? pairPassages.bbe.text || pairPassages.web.text
-        : passage?.text ?? '';
-    if (!textToRead.trim()) return;
-
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(textToRead.replace(/\s+/g, ' ').trim());
-    utterance.lang = 'en-US';
-    utterance.rate = speechRate;
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-    setIsSpeaking(true);
-    window.speechSynthesis.speak(utterance);
-  };
-
   const fontScale = FONT_SCALES[fontScaleIdx] ?? FONT_SCALES[1];
 
   /**
-   * Selectable inline dotted-underline glossary triggers (<span role="button"> preserves selection).
+   * Selectable inline dotted-underline glossary triggers (<span role="button"> preserves text selection).
    */
   const renderHighlightedText = (text: string) => {
     if (!wordHelperOn) return text;
@@ -244,22 +278,32 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
     }
     return (
       <div className={`space-y-2.5 font-serif text-stone-800 dark:text-stone-200 ${fontScale.cls}`}>
-        {verses.map((v) => (
-          <p key={`${v.chapter}-${v.verse}`}>
-            <sup className="mr-1.5 select-none font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-              {v.verse}
-            </sup>
-            {renderHighlightedText(v.text.trim())}
-          </p>
-        ))}
+        {verses.map((v) => {
+          const isSpoken = isSpeaking && activeVerseNumber === v.verse;
+          return (
+            <p
+              key={`${v.chapter}-${v.verse}`}
+              className={`rounded-lg px-2 py-1 -mx-2 transition-colors ${
+                isSpoken
+                  ? 'bg-amber-100/90 ring-1 ring-amber-400/70 dark:bg-amber-950/50 dark:ring-amber-600/60'
+                  : ''
+              }`}
+            >
+              <sup className="mr-1.5 select-none font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                {v.verse}
+              </sup>
+              {renderHighlightedText(v.text.trim())}
+            </p>
+          );
+        })}
       </div>
     );
   };
 
   /**
    * Responsive dual-column verse renderer:
-   * - Tablet / PC (md:grid-cols-2): clean side-by-side aligned columns
-   * - Phone (< md): verse-by-verse interleaved stacked pairs so text never crushes
+   * - Tablet / PC (md:grid-cols-2): aligned side-by-side columns
+   * - Phone (< md): verse-by-verse interleaved pairs
    */
   const renderDualAlignedVerses = (
     leftVerses: ScriptureVerse[],
@@ -300,11 +344,16 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
         {leftVerses.map((leftV, idx) => {
           const rightV =
             rightVerses.find((v) => v.verse === leftV.verse) ?? rightVerses[idx];
+          const isSpoken = isSpeaking && activeVerseNumber === leftV.verse;
 
           return (
             <div
               key={`${leftV.chapter}-${leftV.verse}`}
-              className="grid grid-cols-1 gap-2 rounded-xl border border-stone-200/80 bg-white/80 p-3 md:grid-cols-2 md:gap-4 dark:border-stone-800 dark:bg-stone-900/55"
+              className={`grid grid-cols-1 gap-2 rounded-xl border p-3 transition-colors md:grid-cols-2 md:gap-4 ${
+                isSpoken
+                  ? 'border-amber-500 bg-amber-50/90 ring-1 ring-amber-400/70 dark:border-amber-600 dark:bg-amber-950/35'
+                  : 'border-stone-200/80 bg-white/80 dark:border-stone-800 dark:bg-stone-900/55'
+              }`}
             >
               {/* Primary English verse */}
               <p className={`font-serif text-stone-900 dark:text-stone-100 ${fontScale.cls}`}>
@@ -314,16 +363,12 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
                 {renderHighlightedText(leftV.text.trim())}
               </p>
 
-              {/* Companion verse (stacked cleanly below on phone, right column on tablet/PC) */}
+              {/* Companion verse */}
               <p
                 className={`rounded-lg bg-amber-50/60 px-2.5 py-2 font-sans text-stone-800 md:rounded-none md:border-l md:border-stone-200/80 md:bg-transparent md:py-0 md:pl-3.5 md:pr-0 dark:bg-amber-950/25 dark:text-amber-100/95 md:dark:border-stone-800 md:dark:bg-transparent ${fontScale.companionCls}`}
               >
                 <span className="mr-1.5 inline-block rounded bg-amber-200/70 px-1 py-0.2 font-mono text-[9px] font-bold uppercase text-amber-950 md:hidden dark:bg-amber-900/60 dark:text-amber-200">
-                  {companionLang === 'zh'
-                    ? '中文'
-                    : companionLang === 'ms'
-                    ? 'BM'
-                    : 'BBE'}
+                  {companionLang === 'zh' ? '中文' : 'BBE'}
                 </span>
                 <sup className="mr-1.5 hidden select-none font-mono text-[10px] font-semibold text-amber-700 md:inline dark:text-amber-400">
                   {rightV?.verse ?? leftV.verse}
@@ -341,203 +386,148 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
 
   if (refs.length === 0) return null;
 
-  const activeIsSaved = activeTerm ? isWordSaved(activeTerm.id) : false;
+  const headerRefLabel = passage?.reference || selectedRef;
+  const activeModeBadge =
+    companionLang === 'zh'
+      ? `${translation.toUpperCase()} + 中文`
+      : sideBySide
+      ? 'WEB + BBE'
+      : translation.toUpperCase();
 
   return (
-    <div className="rounded-xl border border-stone-200 bg-parchment-50 dark:border-stone-800 dark:bg-stone-950/70">
-      {/* Top Toolbar: Title + Status + Font Size A-/A+ */}
+    <div
+      ref={settingsWrapRef}
+      className="relative rounded-xl border border-stone-200 bg-parchment-50 dark:border-stone-800 dark:bg-stone-950/70"
+    >
+      {/* Kindle-Style Compact Single Header Bar: [Passage Ref] [Listen] [EN/中文] [Aa] */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-3.5 py-2.5 dark:border-stone-800">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-300">
-          <BookOpen className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
-          <span>Scripture Reader</span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {/* Font size A- / A+ touch controls */}
-          <div className="inline-flex items-center rounded-lg border border-stone-200 bg-white/90 p-0.5 dark:border-stone-700 dark:bg-stone-800">
-            <button
-              type="button"
-              disabled={fontScaleIdx === 0}
-              onClick={() => setFontScaleIdx((i) => Math.max(0, i - 1))}
-              aria-label="Decrease scripture font size"
-              className="rounded px-2 py-0.5 font-mono text-[11px] font-bold text-stone-700 hover:bg-stone-100 disabled:opacity-35 dark:text-stone-200 dark:hover:bg-stone-700"
-            >
-              A-
-            </button>
-            <button
-              type="button"
-              disabled={fontScaleIdx === FONT_SCALES.length - 1}
-              onClick={() => setFontScaleIdx((i) => Math.min(FONT_SCALES.length - 1, i + 1))}
-              aria-label="Increase scripture font size"
-              className="rounded px-2 py-0.5 font-mono text-[11px] font-bold text-stone-700 hover:bg-stone-100 disabled:opacity-35 dark:text-stone-200 dark:hover:bg-stone-700"
-            >
-              A+
-            </button>
-          </div>
-
-          {passage && !loading && (
+        <div className="flex min-w-0 items-center gap-2">
+          <BookOpen className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+          <span className="truncate font-serif text-base sm:text-lg font-bold text-stone-900 dark:text-parchment-50">
+            {headerRefLabel}
+          </span>
+          {!loading && (
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                passage.isOfflineFallback
+              className={`hidden sm:inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                passage?.isOfflineFallback
                   ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200'
-                  : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                  : 'bg-parchment-200/80 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
               }`}
             >
-              {passage.isOfflineFallback ? (
+              {passage?.isOfflineFallback ? (
                 <>
-                  <WifiOff className="h-3 w-3" /> Offline Excerpt
+                  <WifiOff className="h-2.5 w-2.5" /> Offline
                 </>
               ) : (
-                <>
-                  <CheckCircle2 className="h-3 w-3" />
-                  {companionLang !== 'off'
-                    ? `${translation.toUpperCase()} + ${COMPANION_LANG_META[companionLang].shortLabel}`
-                    : sideBySide
-                    ? 'WEB + BBE'
-                    : TRANSLATION_META[translation].shortLabel}
-                </>
+                activeModeBadge
               )}
             </span>
           )}
         </div>
-      </div>
 
-      {/* Controls Row 1: English Translation + Side-by-Side + Bilingual Companion Language */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 bg-parchment-100/75 px-3 py-2 dark:border-stone-800 dark:bg-stone-900/60">
-        {/* English translation pills */}
-        <div className="flex flex-wrap items-center gap-1">
-          {TRANSLATIONS.map((code) => {
-            const active = (!sideBySide || companionLang !== 'off') && translation === code;
-            return (
-              <button
-                key={code}
-                type="button"
-                onClick={() => {
-                  setSideBySide(false);
-                  setTranslation(code);
-                }}
-                className={`min-h-[32px] rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                  active
-                    ? 'bg-stone-900 text-parchment-50 shadow-sm dark:bg-amber-500 dark:text-stone-950'
-                    : 'bg-white/90 text-stone-700 hover:bg-stone-200/70 dark:border dark:border-stone-700 dark:bg-stone-800/95 dark:text-stone-100 dark:hover:bg-stone-700'
-                }`}
-                title={TRANSLATION_META[code].badge}
-              >
-                {TRANSLATION_META[code].shortLabel}
-              </button>
-            );
-          })}
-
-          <button
-            type="button"
-            onClick={() => {
-              if (companionLang !== 'off') setCompanionLanguage('off');
-              setSideBySide((v) => !v);
-            }}
-            className={`inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-              sideBySide && companionLang === 'off'
-                ? 'bg-indigo-700 text-white shadow-sm dark:bg-indigo-500 dark:text-stone-950'
-                : 'bg-white/90 text-stone-700 hover:bg-stone-200/70 dark:border dark:border-stone-700 dark:bg-stone-800/95 dark:text-stone-100 dark:hover:bg-stone-700'
-            }`}
-            title="Compare Modern WEB and Simple English BBE"
-          >
-            <Columns2 className="h-3 w-3" /> WEB+BBE
-          </button>
-        </div>
-
-        {/* Companion Language Selector (Off | 简体中文 | Bahasa Melayu) */}
-        <div className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white/90 p-0.5 dark:border-stone-700 dark:bg-stone-800">
-          <Globe className="ml-1.5 h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
-          {(
-            [
-              { id: 'off', label: 'EN' },
-              { id: 'zh', label: '中文' },
-              { id: 'ms', label: 'BM' },
-            ] as { id: CompanionLanguage; label: string }[]
-          ).map((opt) => (
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* 1. Listen / Stop */}
+          {speechSupported && (
             <button
-              key={opt.id}
               type="button"
-              onClick={() => {
-                setCompanionLanguage(opt.id);
-                if (opt.id !== 'off') setSideBySide(false);
-              }}
-              className={`min-h-[28px] rounded-md px-2 py-0.5 text-[11px] font-bold transition ${
-                companionLang === opt.id
-                  ? 'bg-stone-900 text-amber-300 dark:bg-amber-500 dark:text-stone-950'
-                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white'
-              }`}
+              onClick={toggleSpeak}
+              aria-pressed={isSpeaking}
               title={
-                opt.id === 'off'
-                  ? 'English only'
-                  : opt.id === 'zh'
-                  ? 'Dual-language: English + 简体中文'
-                  : 'Dual-language: English + Bahasa Melayu'
-              }
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Controls Row 2: Word Helper & Slow Audio */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/70 bg-parchment-50/90 px-3 py-1.5 dark:border-stone-800 dark:bg-stone-950/50">
-        <button
-          type="button"
-          onClick={() => {
-            setWordHelperOn((v) => !v);
-            setActiveTerm(null);
-          }}
-          className={`inline-flex min-h-[30px] items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
-            wordHelperOn
-              ? 'border-amber-500/70 bg-amber-100/90 text-amber-950 dark:border-amber-600 dark:bg-amber-950/60 dark:text-amber-200'
-              : 'border-stone-200 bg-white/70 text-stone-500 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-400'
-          }`}
-        >
-          <Sparkles className="h-3 w-3" /> Word Helper {wordHelperOn ? 'ON' : 'OFF'}
-        </button>
-
-        {speechSupported && (
-          <div className="inline-flex items-center rounded-lg border border-stone-200 bg-white/90 p-0.5 dark:border-stone-700 dark:bg-stone-800">
-            <button
-              type="button"
-              onClick={handleToggleSpeech}
-              className={`inline-flex min-h-[28px] items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
                 isSpeaking
-                  ? 'bg-red-600 text-white'
-                  : 'text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-700'
+                  ? 'Stop reading aloud'
+                  : `Read verse-by-verse (${effectiveVoiceLang}, ${speechRate}x)`
+              }
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                isSpeaking
+                  ? 'border-red-600 bg-red-600 text-white shadow-sm'
+                  : 'border-stone-200 bg-white/90 text-stone-700 hover:border-amber-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200'
               }`}
             >
               {isSpeaking ? (
                 <>
-                  <Square className="h-2.5 w-2.5 fill-current" /> Stop
+                  <Square className="h-3 w-3 fill-current" />
+                  <span>Stop</span>
                 </>
               ) : (
                 <>
-                  <Volume2 className="h-3 w-3" /> Listen Slowly
+                  <Volume2 className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
+                  <span>Listen</span>
                 </>
               )}
             </button>
-            <select
-              value={speechRate}
-              onChange={(e) => {
-                const nextRate = Number(e.target.value) as (typeof SPEECH_SPEEDS)[number];
-                setSpeechRate(nextRate);
-                if (isSpeaking) stopSpeech();
-              }}
-              aria-label="Audio reading speed"
-              className="bg-transparent px-1 font-mono text-[10px] font-semibold text-stone-600 focus:outline-none dark:text-stone-300"
-            >
-              {SPEECH_SPEEDS.map((spd) => (
-                <option key={spd} value={spd} className="bg-white dark:bg-stone-900">
-                  {spd}x
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+          )}
+
+          {/* 2. 1-Tap EN <-> 中文 Toggle */}
+          <button
+            type="button"
+            aria-pressed={companionLang === 'zh'}
+            onClick={() => {
+              const next = companionLang === 'zh' ? 'off' : 'zh';
+              setCompanionLanguage(next);
+              if (next === 'zh') setSideBySide(false);
+            }}
+            title={
+              companionLang === 'zh'
+                ? 'Switch to English only'
+                : 'Enable English + 简体中文 side-by-side'
+            }
+            className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-xs font-bold transition ${
+              companionLang === 'zh'
+                ? 'border-amber-600 bg-amber-100 text-amber-950 dark:border-amber-500 dark:bg-amber-950/60 dark:text-amber-200'
+                : 'border-stone-200 bg-white/90 text-stone-700 hover:border-amber-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200'
+            }`}
+          >
+            <Globe className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
+            <span>{companionLang === 'zh' ? '中文' : 'EN'}</span>
+          </button>
+
+          {/* 3. Kindle-Style Aa Settings Trigger */}
+          <button
+            type="button"
+            onClick={() => setSettingsOpen((v) => !v)}
+            aria-expanded={settingsOpen}
+            aria-haspopup="dialog"
+            aria-label="Open reading settings"
+            title="Translation, font size, Word Helper & audio speed"
+            className={`inline-flex min-h-[34px] min-w-[38px] items-center justify-center rounded-lg border px-2.5 py-1 font-serif text-sm font-bold transition ${
+              settingsOpen
+                ? 'border-stone-900 bg-stone-900 text-parchment-50 dark:border-amber-500 dark:bg-amber-500 dark:text-stone-950'
+                : 'border-stone-200 bg-white/90 text-stone-800 hover:border-amber-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100'
+            }`}
+          >
+            Aa
+          </button>
+        </div>
       </div>
+
+      {/* Kindle-Style Aa Reading Settings Popover */}
+      <ReaderSettingsPopover
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        translation={translation}
+        onSelectTranslation={(code) => {
+          setSideBySide(false);
+          setPreferredTranslation(code);
+        }}
+        sideBySide={sideBySide}
+        onToggleSideBySide={() => {
+          if (companionLang === 'zh') setCompanionLanguage('off');
+          setSideBySide((v) => !v);
+        }}
+        companionLang={companionLang}
+        fontScaleIdx={fontScaleIdx}
+        onChangeFontScale={setFontScaleIdx}
+        wordHelperOn={wordHelperOn}
+        onToggleWordHelper={() => {
+          setWordHelperOn(!wordHelperOn);
+          setActiveTerm(null);
+        }}
+        speechSupported={speechSupported}
+        speechRate={speechRate}
+        onChangeSpeechRate={setSpeechRate}
+        voiceLang={voiceLang}
+        onChangeVoiceLang={setVoiceLang}
+      />
 
       {/* Reference selector tabs (when an event has multiple scriptureRefs) */}
       {refs.length > 1 && (
@@ -548,6 +538,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
               <button
                 key={ref}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setSelectedRef(ref)}
                 className={`min-h-[30px] rounded-md px-2.5 py-1 text-xs font-medium transition ${
                   active
@@ -570,117 +561,15 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
         </div>
       )}
 
-      {/* Inline Bilingual Tap-to-Explain Word Popover Card + Save to Word Bank */}
+      {/* Inline Bilingual Tap-to-Explain Word Popover Card */}
       {activeTerm && (
-        <div className="m-3 rounded-xl border border-amber-400/80 bg-amber-50/95 p-4 shadow-md dark:border-amber-700 dark:bg-stone-900">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-serif text-xl font-bold text-stone-900 dark:text-amber-200">
-                {activeTerm.term}
-              </span>
-              {companionLang === 'zh' && activeTerm.zhTerm && (
-                <span className="rounded-md bg-stone-900 px-2 py-0.5 text-xs font-bold text-amber-300 dark:bg-amber-500 dark:text-stone-950">
-                  {activeTerm.zhTerm}
-                </span>
-              )}
-              {companionLang === 'ms' && activeTerm.msTerm && (
-                <span className="rounded-md bg-stone-900 px-2 py-0.5 text-xs font-bold text-amber-300 dark:bg-amber-500 dark:text-stone-950">
-                  {activeTerm.msTerm}
-                </span>
-              )}
-              <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-950 dark:bg-amber-900/60 dark:text-amber-200">
-                {activeTerm.category}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => toggleWordBankTerm(activeTerm.id, selectedRef)}
-                className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-                  activeIsSaved
-                    ? 'bg-emerald-700 text-white hover:bg-emerald-800'
-                    : 'bg-stone-900 text-parchment-50 hover:bg-stone-800 dark:bg-amber-500 dark:text-stone-950'
-                }`}
-              >
-                {activeIsSaved ? (
-                  <>
-                    <BookmarkCheck className="h-3.5 w-3.5" /> Saved ✓
-                  </>
-                ) : (
-                  <>
-                    <BookmarkPlus className="h-3.5 w-3.5" /> Save to Word Bank
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTerm(null)}
-                aria-label="Close word explanation"
-                className="rounded p-1.5 text-stone-500 hover:bg-amber-200/60 dark:hover:bg-stone-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* English + Bilingual Companion Meanings Side-by-Side */}
-          <div className={`mt-2.5 grid gap-2 ${companionLang !== 'off' ? 'sm:grid-cols-2' : ''}`}>
-            <div className="rounded-lg bg-white/85 p-2.5 dark:bg-stone-950/70">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
-                Simple English Meaning
-              </div>
-              <p className="mt-0.5 text-sm font-medium text-stone-900 dark:text-stone-100">
-                {activeTerm.simpleMeaning}
-              </p>
-            </div>
-
-            {companionLang === 'zh' && activeTerm.zhMeaning && (
-              <div className="rounded-lg border border-amber-300/70 bg-amber-100/50 p-2.5 dark:border-amber-800/60 dark:bg-amber-950/35">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
-                  简体中文解释 · {activeTerm.zhTerm}
-                </div>
-                <p className="mt-0.5 text-sm font-medium text-stone-900 dark:text-amber-100">
-                  {activeTerm.zhMeaning}
-                </p>
-              </div>
-            )}
-
-            {companionLang === 'ms' && activeTerm.msMeaning && (
-              <div className="rounded-lg border border-amber-300/70 bg-amber-100/50 p-2.5 dark:border-amber-800/60 dark:bg-amber-950/35">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
-                  Maksud Bahasa Melayu · {activeTerm.msTerm}
-                </div>
-                <p className="mt-0.5 text-sm font-medium text-stone-900 dark:text-amber-100">
-                  {activeTerm.msMeaning}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="mt-2 grid gap-2 text-xs text-stone-700 sm:grid-cols-2 dark:text-stone-300">
-            <div className="rounded-lg bg-white/80 p-2.5 dark:bg-stone-950/70">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
-                Ancient Context
-              </div>
-              <p className="mt-0.5 leading-relaxed">{activeTerm.ancientContext}</p>
-            </div>
-            <div className="rounded-lg bg-white/80 p-2.5 dark:bg-stone-950/70">
-              <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                <Lightbulb className="h-3 w-3" /> Everyday Analogy
-              </div>
-              <p className="mt-0.5 leading-relaxed">{activeTerm.everydayExample}</p>
-            </div>
-          </div>
-
-          {activeTerm.originalWord && (
-            <div className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-white/70 px-2.5 py-1 font-mono text-[11px] text-stone-700 dark:bg-stone-950/70 dark:text-amber-300">
-              <Languages className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
-              {activeTerm.originalWord}
-            </div>
-          )}
-        </div>
+        <GlossaryPopover
+          term={activeTerm}
+          companionLang={companionLang}
+          isSaved={isWordSaved(activeTerm.id)}
+          onToggleSave={() => toggleWordBankTerm(activeTerm.id, selectedRef)}
+          onClose={() => setActiveTerm(null)}
+        />
       )}
 
       {/* Passage Content Area */}
@@ -696,13 +585,11 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
             <div className="h-3 w-11/12 rounded bg-stone-200 dark:bg-stone-800" />
             <div className="h-3 w-4/5 rounded bg-stone-200 dark:bg-stone-800" />
           </div>
-        ) : companionLang !== 'off' && passage && companionPassage ? (
+        ) : companionLang === 'zh' && passage && companionPassage ? (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-serif text-lg font-bold text-stone-900 dark:text-stone-100">
-                {passage.reference}
-              </span>
-              <span className="font-mono text-[10px] uppercase tracking-wider text-amber-800 dark:text-amber-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-stone-500 dark:text-stone-400">
+              <span>{TRANSLATION_META[translation].name}</span>
+              <span className="text-amber-800 dark:text-amber-400">
                 {companionPassage.translationName}
               </span>
             </div>
@@ -717,13 +604,9 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
           </div>
         ) : sideBySide && pairPassages ? (
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="font-serif text-lg font-bold text-stone-900 dark:text-stone-100">
-                {pairPassages.web.reference}
-              </span>
-              <span className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
-                Modern vs. Simple English
-              </span>
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-stone-400">
+              <span>Modern vs. Simple English</span>
+              <span>WEB + BBE</span>
             </div>
             {renderDualAlignedVerses(
               pairPassages.web.verses,
@@ -736,20 +619,18 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
           </div>
         ) : passage ? (
           <div>
-            <div className="mb-2.5 flex items-center justify-between gap-2">
-              <span className="font-serif text-lg font-bold text-stone-900 dark:text-stone-100">
-                {passage.reference}
-              </span>
-              {passage.isOfflineFallback && (
+            {passage.isOfflineFallback && (
+              <div className="mb-2.5 flex items-center justify-between gap-2 rounded-lg bg-amber-50/80 px-3 py-1.5 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                <span>Showing offline study excerpt.</span>
                 <button
                   type="button"
                   onClick={() => setRetryCounter((c) => c + 1)}
-                  className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs text-amber-800 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-900/30"
+                  className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-semibold text-amber-800 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-900/40"
                 >
                   <RefreshCw className="h-3 w-3" /> Retry live API
                 </button>
-              )}
-            </div>
+              </div>
+            )}
             {renderVerseList(passage.verses, passage.text)}
           </div>
         ) : null}
@@ -771,6 +652,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
                 <button
                   key={term.id}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() =>
                     setActiveTerm((curr) => (curr?.id === term.id ? null : term))
                   }
@@ -786,9 +668,6 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
                   {term.term}
                   {companionLang === 'zh' && term.zhTerm && (
                     <span className="opacity-75">· {term.zhTerm.split('/')[0].trim()}</span>
-                  )}
-                  {companionLang === 'ms' && term.msTerm && (
-                    <span className="opacity-75">· {term.msTerm.split('/')[0].trim()}</span>
                   )}
                 </button>
               );

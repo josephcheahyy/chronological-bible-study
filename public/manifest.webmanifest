@@ -1,7 +1,7 @@
 {
   "name": "Chronos Scripture — Chronological Bible Study Atlas",
   "short_name": "Chronos",
-  "description": "Study the Bible in strict chronological order with maps, archaeology, bilingual EN/中文/BM reading, and Easy-Read vocabulary.",
+  "description": "Study the Bible in strict chronological order with maps, archaeology, bilingual EN/中文 reading, and Easy-Read vocabulary.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

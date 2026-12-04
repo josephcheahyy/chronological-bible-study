@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -35,6 +35,7 @@ import {
   type Location,
 } from '../data';
 import { useStudy } from '../context/StudyContext';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { HistoricalMedia } from './HistoricalMedia';
 import { ScriptureReader } from './ScriptureReader';
 import { MiniMap } from './MiniMap';
@@ -54,8 +55,11 @@ export const EventDrawer: React.FC = () => {
   const navigate = useNavigate();
   const [noteDraft, setNoteDraft] = useState('');
   const [mediaTab, setMediaTab] = useState<'primary' | 'artifact'>('primary');
+  const drawerRef = useRef<HTMLElement>(null);
 
   const event = activeEventId ? EVENT_MAP.get(activeEventId) ?? null : null;
+
+  useDialogA11y(Boolean(event), drawerRef, closeEvent);
 
   useEffect(() => {
     if (event) {
@@ -141,6 +145,8 @@ export const EventDrawer: React.FC = () => {
             aria-label={event.title}
           >
             <motion.aside
+              ref={drawerRef}
+              tabIndex={-1}
               key="event-drawer-panel"
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
@@ -166,6 +172,7 @@ export const EventDrawer: React.FC = () => {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    aria-pressed={bookmarked}
                     onClick={() => toggleBookmark(event.id)}
                     title={bookmarked ? 'Remove bookmark' : 'Bookmark event'}
                     className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ERA_MAP, type GlossaryEntry } from '../data';
 import { useStudy } from '../context/StudyContext';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { parseVerseOrKeyword } from '../services/verseParser';
 import { resolveVerseContext, searchGlobalEntities } from '../services/verseContext';
 
@@ -39,15 +40,17 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 }) => {
   const navigate = useNavigate();
   const { openEvent } = useStudy();
+  const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [query, setQuery] = useState('');
   const [selectedGlossary, setSelectedGlossary] = useState<GlossaryEntry | null>(null);
 
+  useDialogA11y(isOpen, dialogRef, onClose, inputRef);
+
   useEffect(() => {
     if (isOpen) {
       setSelectedGlossary(null);
-      window.setTimeout(() => inputRef.current?.focus(), 40);
     }
   }, [isOpen]);
 
@@ -102,6 +105,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           aria-label="Quick Verse & Bible Context Search"
         >
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             key="global-search-box"
             initial={{ opacity: 0, scale: 0.97, y: -10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}

@@ -167,7 +167,7 @@ function generateTimelinePuzzle(): BibleEvent[] {
 }
 
 export const ChallengePage: React.FC = () => {
-  const { state, openEvent, recordShowdownResult, recordTimelineResult } = useStudy();
+  const { state, openEvent, recordShowdownResult, recordTimelineResult, announce } = useStudy();
   const [gameMode, setGameMode] = useState<'showdown' | 'builder'>('showdown');
 
   // Showdown State
@@ -214,6 +214,11 @@ export const ChallengePage: React.FC = () => {
     const nextStreak = won ? streak + 1 : 0;
     setStreak(nextStreak);
     recordShowdownResult(won, nextStreak);
+    announce(
+      won
+        ? `Correct! Streak is now ${nextStreak}.`
+        : 'Not quite. Review the chronological dates below.',
+    );
   };
 
   const nextShowdown = (scopeOverride?: 'events' | 'characters') => {
@@ -255,7 +260,13 @@ export const ChallengePage: React.FC = () => {
   const handleCheckPuzzle = () => {
     if (puzzleChecked) return;
     setPuzzleChecked(true);
-    recordTimelineResult(puzzleCorrectCount === puzzleItems.length);
+    const isPerfect = puzzleCorrectCount === puzzleItems.length;
+    recordTimelineResult(isPerfect);
+    announce(
+      isPerfect
+        ? `Perfect timeline order! ${puzzleCorrectCount} of ${puzzleItems.length} correct.`
+        : `${puzzleCorrectCount} of ${puzzleItems.length} events in the right chronological slot.`,
+    );
   };
 
   const handleNewPuzzle = () => {

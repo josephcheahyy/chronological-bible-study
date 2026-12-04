@@ -1,11 +1,15 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, ArrowRight, BookOpenCheck, Layers, Sparkles } from 'lucide-react';
 import { useStudy } from '../context/StudyContext';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 export const OrderExplainerModal: React.FC = () => {
   const { isOrderModalOpen, closeOrderModal } = useStudy();
   const navigate = useNavigate();
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  useDialogA11y(isOrderModalOpen, modalRef, closeOrderModal);
 
   if (!isOrderModalOpen) return null;
 
@@ -18,6 +22,8 @@ export const OrderExplainerModal: React.FC = () => {
       aria-label="Why isn't the Bible in chronological order?"
     >
       <div
+        ref={modalRef}
+        tabIndex={-1}
         className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-stone-200 bg-parchment-50 p-6 shadow-2xl dark:border-stone-800 dark:bg-stone-925"
         onClick={(e) => e.stopPropagation()}
       >

@@ -23,7 +23,6 @@ import {
   type GlossaryEntry,
 } from '../data';
 import { useStudy } from '../context/StudyContext';
-import type { CompanionLanguage } from '../services/storage';
 
 const CATEGORIES: GlossaryCategory[] = [
   'Theological Term',
@@ -91,7 +90,7 @@ export const WordBankPage: React.FC = () => {
       if (q) {
         const hay = `${entry.term} ${entry.aliases.join(' ')} ${entry.simpleMeaning} ${
           entry.zhTerm ?? ''
-        } ${entry.zhMeaning ?? ''} ${entry.msTerm ?? ''} ${entry.msMeaning ?? ''}`.toLowerCase();
+        } ${entry.zhMeaning ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -144,34 +143,38 @@ export const WordBankPage: React.FC = () => {
           </h1>
           <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
             Save hard biblical words while reading and master them with interactive English +{' '}
-            <strong>简体中文 / Bahasa Melayu</strong> flashcards.
+            <strong>简体中文</strong> flashcards.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Bilingual companion language quick toggle */}
+          {/* Bilingual companion language quick toggle (English Only | EN + 简体中文) */}
           <div className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white p-1 dark:border-stone-700 dark:bg-stone-900">
             <Globe className="ml-1.5 h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
-            {(
-              [
-                { id: 'off', label: 'EN Only' },
-                { id: 'zh', label: 'EN + 中文' },
-                { id: 'ms', label: 'EN + BM' },
-              ] as { id: CompanionLanguage; label: string }[]
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setCompanionLanguage(opt.id)}
-                className={`min-h-[32px] rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-                  companionLang === opt.id
-                    ? 'bg-stone-900 text-amber-300 dark:bg-amber-500 dark:text-stone-950'
-                    : 'text-stone-600 dark:text-stone-300'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+            <button
+              type="button"
+              aria-pressed={companionLang === 'off'}
+              onClick={() => setCompanionLanguage('off')}
+              className={`min-h-[32px] rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                companionLang === 'off'
+                  ? 'bg-stone-900 text-amber-300 dark:bg-amber-500 dark:text-stone-950'
+                  : 'text-stone-600 dark:text-stone-300'
+              }`}
+            >
+              English Only
+            </button>
+            <button
+              type="button"
+              aria-pressed={companionLang === 'zh'}
+              onClick={() => setCompanionLanguage('zh')}
+              className={`min-h-[32px] rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                companionLang === 'zh'
+                  ? 'bg-stone-900 text-amber-300 dark:bg-amber-500 dark:text-stone-950'
+                  : 'text-stone-600 dark:text-stone-300'
+              }`}
+            >
+              EN + 简体中文
+            </button>
           </div>
         </div>
       </div>
@@ -269,7 +272,7 @@ export const WordBankPage: React.FC = () => {
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search English, 简体中文, or Bahasa Melayu words..."
+                  placeholder="Search English or 简体中文 biblical terms..."
                   className="w-full rounded-xl border border-stone-200 bg-parchment-50 py-2.5 pl-9 pr-3 text-xs text-stone-900 placeholder:text-stone-400 focus:border-amber-600 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
                 />
               </div>
@@ -334,11 +337,6 @@ export const WordBankPage: React.FC = () => {
                                 {entry.zhTerm}
                               </span>
                             )}
-                            {companionLang === 'ms' && entry.msTerm && (
-                              <span className="rounded-md bg-stone-900 px-2 py-0.5 text-xs font-bold text-amber-300 dark:bg-amber-500 dark:text-stone-950">
-                                {entry.msTerm}
-                              </span>
-                            )}
                           </div>
                           <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
                             {entry.category}
@@ -387,11 +385,6 @@ export const WordBankPage: React.FC = () => {
                       {companionLang === 'zh' && entry.zhMeaning && (
                         <p className="rounded-lg bg-amber-50/80 px-3 py-2 text-xs text-stone-800 dark:bg-amber-950/30 dark:text-amber-100">
                           <strong>简体中文:</strong> {entry.zhMeaning}
-                        </p>
-                      )}
-                      {companionLang === 'ms' && entry.msMeaning && (
-                        <p className="rounded-lg bg-amber-50/80 px-3 py-2 text-xs text-stone-800 dark:bg-amber-950/30 dark:text-amber-100">
-                          <strong>Bahasa Melayu:</strong> {entry.msMeaning}
                         </p>
                       )}
 
@@ -539,31 +532,17 @@ export const WordBankPage: React.FC = () => {
                           {currentCard.simpleMeaning}
                         </p>
 
-                        {/* Bilingual translations always visible when enabled, or both shown compactly */}
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          {(companionLang === 'zh' || companionLang === 'off') &&
-                            currentCard.zhTerm && (
-                              <div className="rounded-xl bg-amber-50/80 p-3 text-xs dark:bg-amber-950/30">
-                                <div className="font-bold text-amber-900 dark:text-amber-300">
-                                  简体中文 · {currentCard.zhTerm}
-                                </div>
-                                <p className="mt-0.5 text-stone-700 dark:text-amber-100/90">
-                                  {currentCard.zhMeaning}
-                                </p>
-                              </div>
-                            )}
-                          {(companionLang === 'ms' || companionLang === 'off') &&
-                            currentCard.msTerm && (
-                              <div className="rounded-xl bg-amber-50/80 p-3 text-xs dark:bg-amber-950/30">
-                                <div className="font-bold text-amber-900 dark:text-amber-300">
-                                  Bahasa Melayu · {currentCard.msTerm}
-                                </div>
-                                <p className="mt-0.5 text-stone-700 dark:text-amber-100/90">
-                                  {currentCard.msMeaning}
-                                </p>
-                              </div>
-                            )}
-                        </div>
+                        {/* Simplified Chinese companion meaning on flashcard back */}
+                        {currentCard.zhTerm && (
+                          <div className="rounded-xl bg-amber-50/80 p-3 text-xs dark:bg-amber-950/30">
+                            <div className="font-bold text-amber-900 dark:text-amber-300">
+                              简体中文 · {currentCard.zhTerm}
+                            </div>
+                            <p className="mt-0.5 text-stone-700 dark:text-amber-100/90">
+                              {currentCard.zhMeaning}
+                            </p>
+                          </div>
+                        )}
 
                         <div className="rounded-xl bg-parchment-100/80 p-3 text-xs text-stone-700 dark:bg-stone-950/70 dark:text-stone-300">
                           <div className="flex items-center gap-1 font-bold uppercase tracking-wider text-[10px] text-amber-700 dark:text-amber-400">

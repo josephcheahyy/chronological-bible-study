@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -18,12 +18,14 @@ import {
   Menu,
   X,
   Globe,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { useStudy } from '../context/StudyContext';
-import type { CompanionLanguage } from '../services/storage';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { EventDrawer } from './EventDrawer';
 import { OrderExplainerModal } from './OrderExplainerModal';
 import { GlobalSearchModal } from './GlobalSearchModal';
+import { BackupTransferModal } from './BackupTransferModal';
 
 const DESKTOP_NAV_ITEMS = [
   { to: '/', label: 'Roadmap', icon: Compass, end: true },
@@ -48,12 +50,17 @@ export const Layout: React.FC = () => {
     state,
     toggleTheme,
     openOrderModal,
+    openBackupModal,
     overallProgress,
     setCompanionLanguage,
     wordBankCount,
+    announcement,
   } = useStudy();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const moreSheetRef = useRef<HTMLDivElement>(null);
+
+  useDialogA11y(isMoreOpen, moreSheetRef, () => setIsMoreOpen(false));
 
   // Global Ctrl+K / Cmd+K shortcut for Quick Verse & Context Search
   useEffect(() => {
@@ -62,30 +69,32 @@ export const Layout: React.FC = () => {
         e.preventDefault();
         setIsSearchOpen((open) => !open);
       }
-      if (e.key === 'Escape') {
-        if (isSearchOpen) setIsSearchOpen(false);
-        if (isMoreOpen) setIsMoreOpen(false);
-      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isSearchOpen, isMoreOpen]);
+  }, []);
 
-  const langLabel =
-    state.companionLanguage === 'zh'
-      ? '中文'
-      : state.companionLanguage === 'ms'
-      ? 'BM'
-      : 'EN';
+  const isChineseOn = state.companionLanguage === 'zh';
 
-  const cycleCompanionLang = () => {
-    const order: CompanionLanguage[] = ['off', 'zh', 'ms'];
-    const next = order[(order.indexOf(state.companionLanguage) + 1) % order.length];
-    setCompanionLanguage(next);
+  const toggleCompanionLang = () => {
+    setCompanionLanguage(isChineseOn ? 'off' : 'zh');
   };
 
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip bg-parchment-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
+      {/* Keyboard Skip Link */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-xl focus:bg-stone-900 focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-amber-300 focus:shadow-lg dark:focus:bg-amber-500 dark:focus:text-stone-950"
+      >
+        Skip to main content
+      </a>
+
+      {/* Global Screen-Reader Live Status Region */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {announcement}
+      </div>
+
       {/* Editorial Top Header */}
       <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-parchment-50/95 backdrop-blur-md dark:border-stone-800/80 dark:bg-stone-950/95">
         <div className="mx-auto flex h-15 sm:h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-5">
@@ -136,7 +145,7 @@ export const Layout: React.FC = () => {
               aria-label="Search verse or keyword"
             >
               <Search className="h-4 w-4 text-amber-700 dark:text-amber-400" />
-              <span className="hidden md:inline xl:inline">Search</span>
+              <span className="hidden md:inline">Search</span>
               <kbd className="hidden 2xl:inline rounded bg-parchment-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-500 dark:bg-stone-800 dark:text-stone-400">
                 Ctrl K
               </kbd>
@@ -161,19 +170,35 @@ export const Layout: React.FC = () => {
               </span>
             </NavLink>
 
-            {/* Quick Companion Language Toggle (EN -> 中文 -> BM) */}
+            {/* 1-Tap Bilingual Companion Toggle (EN <-> 中文) */}
             <button
               type="button"
-              onClick={cycleCompanionLang}
+              onClick={toggleCompanionLang}
+              aria-pressed={isChineseOn}
               className={`inline-flex min-h-[38px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1.5 font-mono text-[11px] font-bold transition ${
-                state.companionLanguage !== 'off'
+                isChineseOn
                   ? 'border-amber-600 bg-amber-100 text-amber-950 dark:border-amber-500 dark:bg-amber-950/60 dark:text-amber-200'
                   : 'border-stone-200 bg-white/85 text-stone-700 hover:border-amber-600 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300'
               }`}
-              title="Switch Bilingual Companion Language (EN / 简体中文 / Bahasa Melayu)"
+              title={
+                isChineseOn
+                  ? 'Bilingual mode ON (English + 简体中文) — click for English only'
+                  : 'English only — click to enable 简体中文 companion'
+              }
             >
               <Globe className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
-              <span>{langLabel}</span>
+              <span>{isChineseOn ? '中文' : 'EN'}</span>
+            </button>
+
+            {/* Phone <-> PC Backup & Transfer (Desktop) */}
+            <button
+              type="button"
+              onClick={openBackupModal}
+              className="hidden lg:inline-flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-white/80 p-1.5 text-stone-700 hover:border-amber-600 hover:text-amber-900 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300 dark:hover:border-amber-500"
+              title="Backup & Transfer Progress (Phone ↔ PC)"
+              aria-label="Backup and transfer progress"
+            >
+              <ArrowLeftRight className="h-4 w-4 text-amber-700 dark:text-amber-400" />
             </button>
 
             <button
@@ -198,6 +223,7 @@ export const Layout: React.FC = () => {
             <button
               type="button"
               onClick={toggleTheme}
+              aria-pressed={state.theme === 'dark'}
               aria-label="Toggle color theme"
               className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-stone-200 bg-white/80 p-1.5 text-stone-700 hover:bg-stone-100 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
             >
@@ -212,8 +238,30 @@ export const Layout: React.FC = () => {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-8">
-        <Outlet />
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 pb-[calc(4.75rem+env(safe-area-inset-bottom))] outline-none lg:pb-8"
+      >
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              aria-label="Loading view"
+              className="mx-auto max-w-6xl px-4 py-10 sm:px-6 space-y-5 animate-pulse"
+            >
+              <div className="h-4 w-36 rounded bg-stone-200 dark:bg-stone-800" />
+              <div className="h-9 w-72 max-w-full rounded-lg bg-stone-200 dark:bg-stone-800" />
+              <div className="grid gap-4 md:grid-cols-3">
+                <div className="h-36 rounded-2xl border border-stone-200 bg-white/70 dark:border-stone-800 dark:bg-stone-900/60" />
+                <div className="h-36 rounded-2xl border border-stone-200 bg-white/70 dark:border-stone-800 dark:bg-stone-900/60" />
+                <div className="h-36 rounded-2xl border border-stone-200 bg-white/70 dark:border-stone-800 dark:bg-stone-900/60" />
+              </div>
+            </div>
+          }
+        >
+          <Outlet />
+        </Suspense>
       </main>
 
       {/* Mobile / Tablet 5-Tab Bottom Bar (< lg) with safe-area padding */}
@@ -272,13 +320,15 @@ export const Layout: React.FC = () => {
             aria-label="More study tools"
           >
             <motion.div
+              ref={moreSheetRef}
+              tabIndex={-1}
               key="more-sheet-panel"
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', stiffness: 360, damping: 34 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full rounded-t-3xl border-t border-stone-200 bg-parchment-50 p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl space-y-5 dark:border-stone-800 dark:bg-stone-925"
+              className="w-full rounded-t-3xl border-t border-stone-200 bg-parchment-50 p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl space-y-4 dark:border-stone-800 dark:bg-stone-925"
             >
               <div className="flex items-center justify-between">
                 <div>
@@ -337,55 +387,73 @@ export const Layout: React.FC = () => {
                 ))}
               </div>
 
-              {/* Companion Language Quick Switcher */}
+              {/* Companion Language Switcher (English Only | EN + 简体中文) */}
               <div className="rounded-2xl border border-stone-200 bg-white/85 p-3.5 dark:border-stone-800 dark:bg-stone-900">
                 <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                   <Globe className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
-                  Bilingual Companion Language
+                  Bilingual Companion Mode
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(
-                    [
-                      { id: 'off', label: 'English Only' },
-                      { id: 'zh', label: 'EN + 简体中文' },
-                      { id: 'ms', label: 'EN + BM' },
-                    ] as { id: CompanionLanguage; label: string }[]
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setCompanionLanguage(opt.id)}
-                      className={`min-h-[40px] rounded-xl text-xs font-bold transition ${
-                        state.companionLanguage === opt.id
-                          ? 'bg-stone-900 text-amber-300 dark:bg-amber-500 dark:text-stone-950'
-                          : 'bg-parchment-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    aria-pressed={!isChineseOn}
+                    onClick={() => setCompanionLanguage('off')}
+                    className={`min-h-[40px] rounded-xl text-xs font-bold transition ${
+                      !isChineseOn
+                        ? 'bg-stone-900 text-amber-300 dark:bg-amber-500 dark:text-stone-950'
+                        : 'bg-parchment-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
+                    }`}
+                  >
+                    English Only
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={isChineseOn}
+                    onClick={() => setCompanionLanguage('zh')}
+                    className={`min-h-[40px] rounded-xl text-xs font-bold transition ${
+                      isChineseOn
+                        ? 'bg-stone-900 text-amber-300 dark:bg-amber-500 dark:text-stone-950'
+                        : 'bg-parchment-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
+                    }`}
+                  >
+                    EN + 简体中文
+                  </button>
                 </div>
               </div>
 
-              {/* Why Out of Order? shortcut */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMoreOpen(false);
-                  openOrderModal();
-                }}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-amber-400/70 bg-amber-50/80 px-4 py-2.5 text-xs font-bold text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
-              >
-                <HelpCircle className="h-4 w-4" /> Why Isn’t the Bible in Chronological Order?
-              </button>
+              {/* Action buttons: Backup & Transfer + Why Out of Order */}
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreOpen(false);
+                    openBackupModal();
+                  }}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-bold text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+                >
+                  <ArrowLeftRight className="h-4 w-4 text-amber-700 dark:text-amber-400" /> Backup
+                  & Transfer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreOpen(false);
+                    openOrderModal();
+                  }}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-amber-400/70 bg-amber-50/80 px-4 py-2.5 text-xs font-bold text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+                >
+                  <HelpCircle className="h-4 w-4" /> Why Out of Order?
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Global Slide-Over Drawer, Order Explainer & Ctrl+K Search */}
+      {/* Global Slide-Over Drawer, Modals & Ctrl+K Search */}
       <EventDrawer />
       <OrderExplainerModal />
+      <BackupTransferModal />
       <GlobalSearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
     </div>
   );

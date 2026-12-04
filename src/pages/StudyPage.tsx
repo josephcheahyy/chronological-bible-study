@@ -18,10 +18,12 @@ import {
   ArrowRight,
   ExternalLink,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   AlertCircle,
   Route,
 } from 'lucide-react';
-import { ERA_MAP } from '../data';
+import { BOOKS, ERA_MAP } from '../data';
 import { useStudy } from '../context/StudyContext';
 import { parseVerseOrKeyword } from '../services/verseParser';
 import { resolveVerseContext, searchGlobalEntities } from '../services/verseContext';
@@ -88,6 +90,42 @@ export const StudyPage: React.FC = () => {
     () => (parsed.kind === 'keyword' ? searchGlobalEntities(parsed.raw) : null),
     [parsed],
   );
+
+  // Previous / Next Chapter stepping (rolls cleanly across canonical book boundaries)
+  const chapterNav = useMemo(() => {
+    if (!context) return null;
+    const canonicalBooks = [...BOOKS].sort((a, b) => a.canonicalOrder - b.canonicalOrder);
+    const bookIdx = canonicalBooks.findIndex((b) => b.id === context.book.id);
+    if (bookIdx === -1) return null;
+
+    const currentBook = canonicalBooks[bookIdx];
+    const currentChapter = Math.max(
+      1,
+      Math.min(currentBook.chapters, context.parsed.chapter ?? 1),
+    );
+
+    let prevRef: string | null = null;
+    if (currentChapter > 1) {
+      prevRef = `${currentBook.name} ${currentChapter - 1}`;
+    } else if (bookIdx > 0) {
+      const prevBook = canonicalBooks[bookIdx - 1];
+      prevRef = `${prevBook.name} ${prevBook.chapters}`;
+    }
+
+    let nextRef: string | null = null;
+    if (currentChapter < currentBook.chapters) {
+      nextRef = `${currentBook.name} ${currentChapter + 1}`;
+    } else if (bookIdx + 1 < canonicalBooks.length) {
+      const nextBook = canonicalBooks[bookIdx + 1];
+      nextRef = `${nextBook.name} 1`;
+    }
+
+    return {
+      currentLabel: `${currentBook.name} ${currentChapter} of ${currentBook.chapters}`,
+      prevRef,
+      nextRef,
+    };
+  }, [context]);
 
   const commitSearch = (nextQuery: string) => {
     const trimmed = nextQuery.trim();
@@ -361,9 +399,44 @@ export const StudyPage: React.FC = () => {
               refs={[context.parsed.apiRef]}
               fallbackExcerpt={context.fallbackExcerpt}
               expanded
-              defaultTranslation="web"
               onPassageLoaded={(txt) => setLoadedPassageText(txt)}
             />
+
+            {/* Previous / Next Chapter Stepper */}
+            {chapterNav && (
+              <nav
+                aria-label="Chapter navigation"
+                className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white/85 px-3 py-2.5 shadow-sm dark:border-stone-800 dark:bg-stone-900/75"
+              >
+                <button
+                  type="button"
+                  disabled={!chapterNav.prevRef}
+                  onClick={() => chapterNav.prevRef && commitSearch(chapterNav.prevRef)}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-stone-200 bg-parchment-50 px-3 py-1.5 text-xs font-semibold text-stone-800 transition hover:border-amber-600 disabled:opacity-35 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100"
+                >
+                  <ChevronLeft className="h-4 w-4 text-amber-700 dark:text-amber-400" />
+                  <span className="truncate max-w-[140px] sm:max-w-none">
+                    {chapterNav.prevRef ?? 'Start of Bible'}
+                  </span>
+                </button>
+
+                <span className="hidden sm:inline font-mono text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                  {chapterNav.currentLabel}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={!chapterNav.nextRef}
+                  onClick={() => chapterNav.nextRef && commitSearch(chapterNav.nextRef)}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-stone-200 bg-parchment-50 px-3 py-1.5 text-xs font-semibold text-stone-800 transition hover:border-amber-600 disabled:opacity-35 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100"
+                >
+                  <span className="truncate max-w-[140px] sm:max-w-none">
+                    {chapterNav.nextRef ?? 'End of Bible'}
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-amber-700 dark:text-amber-400" />
+                </button>
+              </nav>
+            )}
 
             {/* Zero-Leak "Deep Dive" Helper (1-Click Prompt Copy + Optional Browser-Only BYOK) */}
             <div className="rounded-2xl border border-stone-200 bg-white/85 p-5 shadow-sm space-y-4 dark:border-stone-800 dark:bg-stone-900/75">

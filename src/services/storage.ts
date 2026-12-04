@@ -1,6 +1,10 @@
 export type ThemeMode = 'light' | 'dark';
 
-export type CompanionLanguage = 'off' | 'zh' | 'ms';
+export type CompanionLanguage = 'off' | 'zh';
+
+export type PreferredTranslation = 'bbe' | 'web' | 'kjv';
+
+export type SpeechSpeed = 0.75 | 0.9 | 1.0;
 
 export interface WordBankItem {
   termId: string;
@@ -32,6 +36,10 @@ export interface StudyState {
   lastViewedEventId: string | null;
   theme: ThemeMode;
   companionLanguage: CompanionLanguage;
+  preferredTranslation: PreferredTranslation;
+  fontScaleIdx: number;
+  speechRate: SpeechSpeed;
+  wordHelperOn: boolean;
   wordBank: Record<string, WordBankItem>;
   challengeStats: ChallengeStats;
 }
@@ -43,6 +51,10 @@ export const DEFAULT_STUDY_STATE: StudyState = {
   lastViewedEventId: null,
   theme: 'light',
   companionLanguage: 'off',
+  preferredTranslation: 'web',
+  fontScaleIdx: 1,
+  speechRate: 0.9,
+  wordHelperOn: true,
   wordBank: {},
   challengeStats: { ...DEFAULT_CHALLENGE_STATS },
 };
@@ -59,53 +71,123 @@ export interface IStudyStorage {
 
 const STORAGE_KEY = 'chronos-scripture-study-v1';
 
+/**
+ * Sanitizes and migrates any persisted or imported JSON payload into a valid StudyState.
+ * Safely migrates legacy companionLanguage values (e.g., 'ms') back to 'off'.
+ */
+export function sanitizeStudyState(
+  parsed: unknown,
+  fallbackTheme: ThemeMode = 'light',
+): StudyState {
+  if (!parsed || typeof parsed !== 'object') {
+    return {
+      ...DEFAULT_STUDY_STATE,
+      theme: fallbackTheme,
+      challengeStats: { ...DEFAULT_CHALLENGE_STATS },
+    };
+  }
+
+  const obj = parsed as Record<string, unknown>;
+  const companionLanguage: CompanionLanguage = obj.companionLanguage === 'zh' ? 'zh' : 'off';
+
+  const preferredTranslation: PreferredTranslation =
+    obj.preferredTranslation === 'bbe' ||
+    obj.preferredTranslation === 'web' ||
+    obj.preferredTranslation === 'kjv'
+      ? obj.preferredTranslation
+      : 'web';
+
+  const rawFontIdx = typeof obj.fontScaleIdx === 'number' ? Math.round(obj.fontScaleIdx) : 1;
+  const fontScaleIdx = Math.max(0, Math.min(2, rawFontIdx));
+
+  const speechRate: SpeechSpeed =
+    obj.speechRate === 0.75 || obj.speechRate === 0.9 || obj.speechRate === 1.0
+      ? obj.speechRate
+      : 0.9;
+
+  const wordHelperOn = typeof obj.wordHelperOn === 'boolean' ? obj.wordHelperOn : true;
+
+  const rawWordBank =
+    obj.wordBank && typeof obj.wordBank === 'object'
+      ? (obj.wordBank as Record<string, unknown>)
+      : {};
+  const cleanWordBank: Record<string, WordBankItem> = {};
+  for (const [k, v] of Object.entries(rawWordBank)) {
+    if (v && typeof v === 'object') {
+      const item = v as Partial<WordBankItem>;
+      if (typeof item.termId === 'string') {
+        cleanWordBank[k] = {
+          termId: item.termId,
+          savedAt: typeof item.savedAt === 'number' ? item.savedAt : Date.now(),
+          mastered: Boolean(item.mastered),
+          savedFromRef: typeof item.savedFromRef === 'string' ? item.savedFromRef : undefined,
+        };
+      }
+    }
+  }
+
+  const rawNotes =
+    obj.notes && typeof obj.notes === 'object'
+      ? (obj.notes as Record<string, unknown>)
+      : {};
+  const cleanNotes: Record<string, string> = {};
+  for (const [k, v] of Object.entries(rawNotes)) {
+    if (typeof v === 'string' && v.trim() !== '') {
+      cleanNotes[k] = v;
+    }
+  }
+
+  const rawStats =
+    obj.challengeStats && typeof obj.challengeStats === 'object'
+      ? (obj.challengeStats as Partial<ChallengeStats>)
+      : {};
+
+  return {
+    completedEventIds: Array.isArray(obj.completedEventIds)
+      ? obj.completedEventIds.filter((id): id is string => typeof id === 'string')
+      : [],
+    bookmarkedEventIds: Array.isArray(obj.bookmarkedEventIds)
+      ? obj.bookmarkedEventIds.filter((id): id is string => typeof id === 'string')
+      : [],
+    notes: cleanNotes,
+    lastViewedEventId: typeof obj.lastViewedEventId === 'string' ? obj.lastViewedEventId : null,
+    theme: obj.theme === 'dark' ? 'dark' : obj.theme === 'light' ? 'light' : fallbackTheme,
+    companionLanguage,
+    preferredTranslation,
+    fontScaleIdx,
+    speechRate,
+    wordHelperOn,
+    wordBank: cleanWordBank,
+    challengeStats: {
+      showdownBestStreak:
+        typeof rawStats.showdownBestStreak === 'number' ? rawStats.showdownBestStreak : 0,
+      showdownTotalCorrect:
+        typeof rawStats.showdownTotalCorrect === 'number' ? rawStats.showdownTotalCorrect : 0,
+      showdownTotalPlayed:
+        typeof rawStats.showdownTotalPlayed === 'number' ? rawStats.showdownTotalPlayed : 0,
+      timelinePerfectRounds:
+        typeof rawStats.timelinePerfectRounds === 'number' ? rawStats.timelinePerfectRounds : 0,
+      timelineTotalPlayed:
+        typeof rawStats.timelineTotalPlayed === 'number' ? rawStats.timelineTotalPlayed : 0,
+    },
+  };
+}
+
 export class LocalStorageStudyAdapter implements IStudyStorage {
   async load(): Promise<StudyState> {
+    const prefersDark =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+    const fallbackTheme: ThemeMode = prefersDark ? 'dark' : 'light';
+
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) {
-        const prefersDark =
-          typeof window !== 'undefined' &&
-          window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-        return {
-          ...DEFAULT_STUDY_STATE,
-          theme: prefersDark ? 'dark' : 'light',
-          challengeStats: { ...DEFAULT_CHALLENGE_STATS },
-        };
+        return sanitizeStudyState(null, fallbackTheme);
       }
-      const parsed = JSON.parse(raw) as Partial<StudyState>;
-      const lang: CompanionLanguage =
-        parsed.companionLanguage === 'zh' || parsed.companionLanguage === 'ms'
-          ? parsed.companionLanguage
-          : 'off';
-
-      return {
-        completedEventIds: Array.isArray(parsed.completedEventIds)
-          ? parsed.completedEventIds
-          : [],
-        bookmarkedEventIds: Array.isArray(parsed.bookmarkedEventIds)
-          ? parsed.bookmarkedEventIds
-          : [],
-        notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
-        lastViewedEventId:
-          typeof parsed.lastViewedEventId === 'string'
-            ? parsed.lastViewedEventId
-            : null,
-        theme: parsed.theme === 'dark' ? 'dark' : 'light',
-        companionLanguage: lang,
-        wordBank:
-          parsed.wordBank && typeof parsed.wordBank === 'object'
-            ? parsed.wordBank
-            : {},
-        challengeStats: {
-          ...DEFAULT_CHALLENGE_STATS,
-          ...(parsed.challengeStats && typeof parsed.challengeStats === 'object'
-            ? parsed.challengeStats
-            : {}),
-        },
-      };
+      return sanitizeStudyState(JSON.parse(raw), fallbackTheme);
     } catch {
-      return { ...DEFAULT_STUDY_STATE, challengeStats: { ...DEFAULT_CHALLENGE_STATS } };
+      return sanitizeStudyState(null, fallbackTheme);
     }
   }
 

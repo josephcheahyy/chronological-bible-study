@@ -28,7 +28,7 @@ export const TRANSLATION_META: Record<
 };
 
 /**
- * Verified Free Use Bible API (bible.helloao.org) 66-book public-domain translation IDs.
+ * Verified Free Use Bible API (bible.helloao.org) 66-book Simplified Chinese translations.
  * All 66 internal book IDs map 1:1 to uppercase USFM 3-letter codes (GEN..REV).
  */
 export const COMPANION_LANG_META: Record<
@@ -49,13 +49,6 @@ export const COMPANION_LANG_META: Record<
     primaryTranslationId: 'cmn_cu1', // 新标点和合本 (Chinese Union Version Simplified, 66 books)
     fallbackTranslationId: 'cmn_cbs', // 圣经当代译本 (Mandarin Contemporary Simplified, 66 books)
     translationName: '新标点和合本 (CUV 简体中文)',
-  },
-  ms: {
-    code: 'ms',
-    label: 'Bahasa Melayu',
-    shortLabel: 'BM',
-    primaryTranslationId: 'ind_ayt', // Alkitab Yang Terbuka (Modern Malay/Indonesian, 66 books)
-    translationName: 'Alkitab Yang Terbuka (BM / Alkitab)',
   },
 };
 
@@ -224,7 +217,7 @@ async function fetchHelloAoChapter(
 }
 
 /**
- * Fetches Simplified Chinese (cmn_cu1 / cmn_cbs) or Bahasa Melayu (ind_ayt) scripture
+ * Fetches Simplified Chinese (cmn_cu1 / cmn_cbs) scripture
  * from the free, zero-API-key, CORS-enabled Free Use Bible API (bible.helloao.org).
  */
 export async function fetchCompanionPassage(
@@ -250,10 +243,7 @@ export async function fetchCompanionPassage(
       translationCode: lang,
       translationName: meta.translationName,
       verses: [],
-      text:
-        lang === 'zh'
-          ? '离线或暂无法解析此经文范围。'
-          : 'Teks bahasa pendamping tidak tersedia untuk rujukan ini buat sementara waktu.',
+      text: '离线或暂无法解析此经文范围。',
       isOfflineFallback: true,
     };
   }
@@ -272,10 +262,7 @@ export async function fetchCompanionPassage(
       translationCode: lang,
       translationName: meta.translationName,
       verses: [],
-      text:
-        lang === 'zh'
-          ? '当前处于离线状态或该章节暂不可用。您仍可点击英文经文中的高亮词汇查看离线中文解释。'
-          : 'Teks luar talian atau belum tersedia buat masa ini. Anda masih boleh mengetik perkataan bertanda untuk maksud BM luar talian.',
+      text: '当前处于离线状态或该章节暂不可用。您仍可点击英文经文中的高亮词汇查看离线中文解释。',
       isOfflineFallback: true,
     };
   }
